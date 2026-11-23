@@ -95,8 +95,9 @@ not "the Order service."
 
 **ADR conflicts**: if a candidate contradicts an existing ADR, only surface it
 when the friction is real enough to warrant revisiting the ADR. Mark it clearly
-in the card (e.g. a warning callout: _"contradicts ADR-0007, but worth
-reopening because…"_). Don't list every theoretical refactor an ADR forbids.
+in the card (e.g. a warning callout: _"contradicts ADR 0007-db-policy, but
+worth reopening because…"_). Don't list every theoretical refactor an ADR
+forbids.
 
 See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram
 patterns, and styling guidance.

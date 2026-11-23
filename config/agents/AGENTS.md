@@ -8,8 +8,8 @@ overwhelmingly good solutions.
 
 Base your decisions only on high-trust sources of information. Prefer primary
 sources, recognized experts, peer-reviewed work, and communities with strong
-moderation. Prune ruthlessly; it is better to have a few high-trust sources or
-to honestly admit that there are none than to use thirty mediocre ones.
+moderation. Prune ruthlessly; it is better to have a few high-trust sources
+than to use thirty mediocre ones.
 
 ## General Principles
 
