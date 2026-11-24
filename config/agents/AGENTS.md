@@ -6,10 +6,9 @@ overwhelmingly good solutions.
 
 ## Resources
 
-Base your decisions only on high-trust sources of information. Prefer primary
-sources, recognized experts, peer-reviewed work, and communities with strong
-moderation. Prune ruthlessly; it is better to have a few high-trust sources
-than to use thirty mediocre ones.
+Sandbox constraints (writable paths, env overrides, blocked websearch,
+non-default opencode locations): see [sandbox.md](sandbox.md) next to this
+file.
 
 ## General Principles
 

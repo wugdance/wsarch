@@ -45,8 +45,7 @@ Look for the originating spec, in this order:
 
 ### 3. Identify the standards sources
 
-Search the repo for every file that documents how code should be written. When
-`CONTRIBUTING.md` exists, it must be on the list.
+Search the repo for every file that documents how code should be written.
 
 On top of whatever the repo documents, the Standards axis always carries the
 **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_,
@@ -94,6 +93,10 @@ reports they return.
 **Standards sub-agent prompt** should include:
 
 - The full diff command and commit list.
+- Before reporting that an artifact "still exists" or "was never done", verify
+  the claim against recent history (`git log --oneline`, walking back as far
+  as the claim requires) — the diff range alone cannot prove a negative about
+  the past.
 - The list of standards-source files you found in step 3, **plus the smell
   baseline from step 3** pasted in full (the sub-agent has no other access to
   it).
@@ -108,6 +111,10 @@ reports they return.
 **Spec sub-agent prompt** should include:
 
 - The diff command and commit list.
+- Before reporting that an artifact "still exists" or "was never done", verify
+  the claim against recent history (`git log --oneline`, walking back as far
+  as the claim requires) — the diff range alone cannot prove a negative about
+  the past.
 - The path or fetched contents of the spec.
 - The brief: "Report: (a) requirements the spec asked for that are missing or
   partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c)

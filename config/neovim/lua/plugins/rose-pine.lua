@@ -12,6 +12,9 @@ return {
                 transparency = true,
             },
             highlight_groups = {
+                ["@markup.strong"] = { bold = true },
+                ["@markup.italic"] = { italic = true },
+
                 -- Keep the primary editing area transparent so the WezTerm
                 -- acrylic window material is visible. Floats intentionally keep
                 -- their existing behavior, and separate blend layers are not

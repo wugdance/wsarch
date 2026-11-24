@@ -38,7 +38,11 @@ Break the work into **tracer bullet** tickets.
 - Each slice cuts a narrow but COMPLETE path through every layer (schema, API,
   UI, tests): vertical, NOT a horizontal slice of one layer
 - A completed slice is demoable or verifiable on its own
-- Each slice is sized to fit in a single fresh context window
+- Each slice is sized to fit in a single fresh context window. Test for that
+  at authoring time: one proof per ticket (the acceptance criteria are
+  demonstrable by a single mechanism), and the implementer's pre-code reading
+  list spans no more than the spec plus one prior ticket's deliverable.
+  Split otherwise.
 - Any prefactoring should be done first
 
 </vertical-slice-rules>

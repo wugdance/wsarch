@@ -15,6 +15,7 @@ agent_notes = false
 copy_decorations = false
 cursor_line = "row"
 scroll_off = 8
+prompt_save_view_preferences = false
 
 [themes.rosepine-custom]
 base = "rose-pine"
