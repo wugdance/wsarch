@@ -27,7 +27,7 @@ to them and wait.
 The session is done when every branch of the design tree has been visited
 and nothing is left silently assumed.
 
-Wait to apply any modifications until:
-
-1. the user explicitly confirms you have reached a shared understanding
-2. the user asks you to act explicitly
+Wait to apply modifications until the user issues an **act signal**: "apply"
+or "implement" starts direct implementation. Agreement with a recommendation
+("Agree", "yes", "sounds right") closes a question and moves down the
+tree — it is not an act signal.

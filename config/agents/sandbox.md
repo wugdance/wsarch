@@ -6,32 +6,64 @@ is a cache: re-verify any statement that behaves differently from what it says
 
 ## Writable paths
 
-- The repo working tree and `/tmp` are writable.
-- `$HOME` and paths under it (including the opencode launch temp dirs) are
-  read-only.
+The file tools and the shell disagree; verify which one you are using:
+
+- **File tools (write/edit)** are not path-sandboxed: they write anywhere the
+  user account owns files . The shell cannot even delete files the tools
+  created there.
+- **The shell** allowlist: the repo working tree, `/tmp`, `/dev/shm`,
+  `~/.config`, `~/.ssh`, `~/.o3-cli/o3_plugin_agent` (its `opencode-v2` subtree
+  is read-only). Everything else under `$HOME` fails with "Read-only file
+  system", including other repos, and the buf cache (see the env override below
+  for pre-commit).
+- Inside the repo, platform-injected files are read-only overlays: `.env`,
+  `secrets/`, `.gitconfig`, `.bashrc`, `opencode.json*`, `.git/config`,
+  `.git/hooks`, and friends.
 
 ## Required env overrides
 
-- `PRE_COMMIT_HOME=<writable dir>` — pre-commit's store is read-only; commit
-  hooks fail without this on the command that runs the hook.
-- `UV_CACHE_DIR=<writable dir>` — the uv cache is read-only; `uv run` and ruff
-  format may fail without it.
+For git pre-commit framework: `PRE_COMMIT_HOME=$PWD/.uv-cache/pre-commit` — the
+pre-commit store defaults into the read-only XDG cache, so `git commit` fails
+with error until the override is set.
+
+## Blocked commands
+
+- `nuke generate` fails in the sandbox: its buf cache writes under the
+  read-only `$HOME` and its own recovery advice (reinstall mimir-cli) does not
+  fix it.
 
 ## Identity, secrets, tests
 
-- Vault secrets become available after the user runs Vault themselves and the
-  credentials are cached. Until then, e2e/smoke tests fail at collection — run
-  `tests/unit` only.
+- Vault is blocked at the network level: `vault status` fails with "host is not
+  on the allow list"; user-side Vault login does not lift it. e2e tests fail at
+  collection. `tests/smoke` also fails at collection and poisons the rest of
+  the invocation: every test after it errors. Run `tests/unit` alone, and run
+  smoke only in its own invocation.
 
 ## Network
 
 - `websearch` is blocked by configuration policy; use `webfetch`.
+- When a test suite fails on network, name the blocked host and command to the
+  user instead of retrying.
+- Command-level exclusions, where they exist, match the whole command: run git
+  and test commands as single commands without `&&` and pipes.
 
 ## Non-default tool locations
 
 - opencode config and data live under `~/.o3-cli/o3_plugin_agent/opencode-v2/`,
-  not the standard XDG paths (`~/.config/opencode`, `~/.local/share/opencode`
-  hold stale data).
+  not the standard XDG paths.
+
+## Session logs
+
+For retros and session archaeology, the live data is
+`~/.o3-cli/o3_plugin_agent/opencode-v2/data/opencode/opencode.db` (verified
+2026-11-26). Schema notes that cost several tool calls to re-derive:
+
+- Sessions are in `session_v2`; `time_created` is milliseconds since epoch.
+- Messages are in `session_message` (`session_id`, `seq`, `data` JSON): user
+  messages carry top-level `text`; assistant messages carry `content[]` with
+  `type` of `text`, `reasoning`, or `tool`.
+- Parts (tool calls) are in `session_part`.
 
 ## Git hygiene
 
@@ -39,3 +71,6 @@ is a cache: re-verify any statement that behaves differently from what it says
   `.env`, `secrets/`, `opencode.json*`, …). They are not project files. Add
   them to `.git/info/exclude` (local-only, never committed) so `git status` and
   `git add -A` stay clean.
+- In a git worktree outside the launch directory, `git add` is blocked (its
+  index lives in the main repo's `.git`); commit with `git commit -am` or
+  `git commit -- <paths>`, and push as a separate command.

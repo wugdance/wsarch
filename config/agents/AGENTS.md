@@ -10,6 +10,12 @@ Sandbox constraints (writable paths, env overrides, blocked websearch,
 non-default opencode locations): see [sandbox.md](sandbox.md) next to this
 file.
 
+## ADRs
+
+Writing or reviewing an ADR: follow
+[ADR-FORMAT.md](skills/domain-modeling/ADR-FORMAT.md) — a timeless decision,
+the opening limited to the decision itself.
+
 ## General Principles
 
 1. Simple is better than complex.

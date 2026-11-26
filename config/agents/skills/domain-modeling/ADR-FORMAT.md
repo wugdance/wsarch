@@ -16,6 +16,30 @@ Create the `./docs/adr/` directory lazily: only when the first ADR is needed.
 That's it. An ADR can be a single paragraph. The value is in recording *that* a
 decision was made and *why*, not in filling out sections.
 
+The opening states the decision, nothing else. If a draft's opening names
+functions, error types, or call mechanics, that detail has a different home —
+the module's docstring records the contract, the ADR records the decision.
+Move it out.
+
+## Write timelessly
+
+The record describes the system, not the diff. A reader six months from now
+sees only the current code, so:
+
+- **No changelog tone.** "X now joins Y", "previously X" — restate as a
+  property of the system: "both directions are driven by the descriptor".
+  When the status quo ante carries load, it becomes the first entry in
+  **Considered Options**: the rejected status quo.
+- **Mode, not type.** Record the failure *mode* ("fails loudly, with the field
+  path, when …"), never the concrete error class. The exception type is the
+  docstring's contract; it may change without reopening the ADR.
+- **Claims match behavior.** Verify every guarantee against the code as it
+  now works. An absolute ("at the first call") that the code only sometimes
+  satisfies buys a future reader's false trust.
+- **The format wins over house style.** Existing ADRs may predate this
+  format and be looser; match this format, not the oldest file in the
+  directory.
+
 ## Optional sections
 
 Only include these when they add genuine value. Most ADRs won't need them.
