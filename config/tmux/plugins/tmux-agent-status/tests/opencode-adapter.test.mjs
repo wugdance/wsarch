@@ -1,0 +1,154 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { mkdtempSync, writeFileSync, readFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+const dir = mkdtempSync(join(tmpdir(), "tas-adapter-"))
+const stub = join(dir, "agent-status-stub")
+writeFileSync(stub, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$RECORD"\n', { mode: 0o755 })
+
+let record = join(dir, "invocations")
+const useRecord = () => {
+  record = join(dir, `invocations-${++useRecord.n}`)
+  process.env.RECORD = record
+}
+useRecord.n = 0
+
+process.env.AGENT_STATUS_BIN = stub
+process.env.RECORD = record
+process.env.TMUX_PANE = "%0"
+
+const adapter = (await import(new URL("../adapters/opencode/tmux-agent-status.js", import.meta.url))).default
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const readRecord = () => {
+  try {
+    return readFileSync(record, "utf8").split("\n").filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+async function waitForInvocation(count, timeoutMs = 2000) {
+  const start = Date.now()
+  for (;;) {
+    const lines = readRecord()
+    if (lines.length >= count) return lines
+    if (Date.now() - start > timeoutMs)
+      throw new Error(`timed out waiting for invocation ${count}; recorded:\n${lines.join("\n") || "(none)"}`)
+    await sleep(5)
+  }
+}
+
+async function expectNoInvocation(count) {
+  await sleep(100)
+  assert.deepEqual(readRecord().slice(count), [], "expected no further invocations")
+}
+
+const EXPECTED_TYPES = ["session.created", "session.status", "permission.asked", "permission.replied"]
+
+function fakeEventDomain() {
+  let signal = null
+  let notify = null
+  const queue = []
+  const stream = {
+    [Symbol.asyncIterator]() {
+      return {
+        next() {
+          if (queue.length) return Promise.resolve({ value: queue.shift(), done: false })
+          if (signal?.aborted) return Promise.resolve({ done: true })
+          return new Promise((resolve) => {
+            notify = () => {
+              notify = null
+              resolve(queue.length ? { value: queue.shift(), done: false } : { done: true })
+            }
+          })
+        },
+      }
+    },
+  }
+  const fake = {
+    types: null,
+    ctx: {
+      event: {
+        subscribe(options) {
+          signal = options.signal
+          fake.types = options.types
+          signal.addEventListener("abort", () => notify?.(), { once: true })
+          return stream
+        },
+      },
+    },
+    push(event) {
+      queue.push(event)
+      notify?.()
+    },
+  }
+  return fake
+}
+
+async function startAdapter() {
+  useRecord()
+  const fake = fakeEventDomain()
+  const cleanup = await adapter.setup(fake.ctx)
+  return { fake, cleanup }
+}
+
+test("default export is { id, setup }", () => {
+  assert.deepEqual(Object.keys(adapter).sort(), ["id", "setup"])
+  assert.equal(typeof adapter.id, "string")
+  assert.ok(adapter.id.length > 0)
+  assert.equal(typeof adapter.setup, "function")
+})
+
+test("v2 events map to pane-state commands", async () => {
+  const { fake, cleanup } = await startAdapter()
+  assert.deepEqual(fake.types, EXPECTED_TYPES)
+  let expected = 0
+
+  fake.push({ type: "session.created", data: { sessionID: "root" } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "session.created", data: { sessionID: "kid", parentID: "root" } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "session.status", data: { sessionID: "kid", status: { type: "busy" } } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "busy" } } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
+  fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "retry" } } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "session.status", data: { sessionID: "kid", status: { type: "idle" } } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "permission.asked", data: { sessionID: "root", action: "bash" } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg permission: bash --agent opencode")
+
+  fake.push({ type: "permission.asked", data: { sessionID: "kid", action: "bash" } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "permission.replied", data: { sessionID: "root" } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
+  fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "idle" } } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set done --agent opencode")
+
+  fake.push({ type: "session.idle", data: { sessionID: "root" } })
+  fake.push({ type: "session.error", data: { sessionID: "root", error: "boom" } })
+  await expectNoInvocation(expected)
+
+  await cleanup()
+})
+
+test("cleanup aborts the subscription and the loop settles", async () => {
+  const { cleanup } = await startAdapter()
+  const settled = cleanup()
+  assert.ok(settled instanceof Promise)
+  await settled
+  assert.deepEqual(readRecord(), [])
+})

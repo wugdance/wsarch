@@ -191,5 +191,12 @@ eq "status-right prefixed once" "$(tm show-option -gv status-right | grep -o '@a
 eq "window format marked once" "$(tm show-option -gwv window-status-format | grep -o '?@agent_mark' | wc -l)" "1"
 eq "hook installed once" "$(tm show-hooks -gw | grep -c '^pane-focus-in\[91\]')" "1"
 
+echo "opencode adapter contract (node)"
+if node_out=$(node "$ROOT/tests/opencode-adapter.test.mjs" 2>&1); then
+  ok "adapter contract pinned"
+else
+  bad "adapter contract pinned" "$node_out"
+fi
+
 echo; echo "passed $pass, failed $fail"
 [ "$fail" = 0 ]
