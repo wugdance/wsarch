@@ -22,6 +22,7 @@ __load_nvm() {
 }
 for __nvm_cmd in node npm npx yarn pnpm nvm pi; do
     eval "$__nvm_cmd() { __load_nvm; command $__nvm_cmd \"\$@\"; }"
+    export -f "$__nvm_cmd"
 done
 unset __nvm_cmd
 
