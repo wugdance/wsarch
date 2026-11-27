@@ -49,6 +49,15 @@ as "$P2" set working --agent pi
 as "$P2" set "done" --agent pi
 s=$(summary); case "$s" in *"⚠1"*"✓1"*) ok "waiting then done ordering";; *) bad "summary both" "$s";; esac
 
+echo "default state dir"
+DEFDIR="/tmp/agent-status-$UID"
+DEFHAD=1; [ -d "$DEFDIR" ] || DEFHAD=0
+env -u AGENT_STATUS_DIR XDG_RUNTIME_DIR="$T/xdg-ignored" AGENT_STATUS_PANE=$P1 AGENT_STATUS_FOCUSED=0 "$BIN" set working --agent claude
+[ -f "$DEFDIR/${SOCKNAME}_${P1#%}" ] && ok "no override: record lands in /tmp/agent-status-$UID, XDG ignored" \
+  || bad "no override: record lands in /tmp/agent-status-$UID, XDG ignored" "$(ls "$DEFDIR" "$T/xdg-ignored" 2>&1)"
+rm -f "$DEFDIR/${SOCKNAME}_${P1#%}" "$DEFDIR/${SOCKNAME}_${P1#%}.n"
+[ "$DEFHAD" = 1 ] || rmdir "$DEFDIR" 2>/dev/null
+
 echo "list ordering"
 first=$(as "$P1" list | head -1 | cut -f1); eq "waiting listed first" "$first" "$P1"
 eq "two reported agents listed" "$(as "$P1" list | grep -vc '○')" "2"

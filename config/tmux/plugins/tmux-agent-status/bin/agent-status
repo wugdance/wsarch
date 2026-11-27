@@ -11,7 +11,7 @@
 #   agent-status menu [CLIENT]    plain tmux menu (no fzf needed)
 #   agent-status jump next [CLIENT] [CURRENT_PANE]
 #
-# State lives in $XDG_RUNTIME_DIR/agent-status/<tmux-socket>_<pane-number>,
+# State lives in /tmp/agent-status-$UID/<tmux-socket>_<pane-number>,
 # one line: state TAB agent TAB since TAB work-start TAB message.
 # Every command is a silent no-op outside tmux. See README.md.
 
@@ -28,7 +28,7 @@ fi
 [ -n "${TMUX:-}" ] || exit 0
 _sock=${TMUX%%,*}
 SOCK=${_sock##*/}
-DIR=${AGENT_STATUS_DIR:-${XDG_RUNTIME_DIR:-/tmp}/agent-status-$UID}
+DIR=${AGENT_STATUS_DIR:-/tmp/agent-status-$UID}
 [ -d "$DIR" ] || mkdir -p "$DIR" 2>/dev/null || exit 0
 [ -O "$DIR" ] || exit 0        # never trust a directory someone else created
 

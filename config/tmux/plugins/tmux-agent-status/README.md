@@ -199,7 +199,9 @@ also works over SSH and on machines with no notification daemon.
 ## How it works
 
 Agents push their state through hooks: `agent-status set working|waiting|done`. The state is one small
-file per pane in `$XDG_RUNTIME_DIR/agent-status-$UID/`. Every change recomputes two tmux options,
+file per pane in `/tmp/agent-status-$UID/` (override with `AGENT_STATUS_DIR`). The default is a fixed
+path that never derives from the caller's environment, so a reporter running inside a sandbox and the
+renderer outside resolve the same directory. Every change recomputes two tmux options,
 `@agent_summary` and `@agent_mark`, so the bar updates instantly and nothing polls.
 
 - Records of closed panes, or panes with no process left except a shell, are dropped automatically
@@ -218,8 +220,9 @@ agent-status open | menu [CLIENT]          # what the key runs / the plain tmux 
 
 ## Privacy and safety
 
-Everything is local: no network, no telemetry. State is a few bytes per pane in your runtime directory
-(`$XDG_RUNTIME_DIR`, mode 700; the `/tmp` fallback is only used if it is owned by you). Agent-supplied
+Everything is local: no network, no telemetry. State is a few bytes per pane in `/tmp/agent-status-$UID`,
+mode 700, owned by your account — the plugin never trusts (or writes into) a directory someone else
+created. Agent-supplied
 text (messages, names) is stripped of control characters and `#` is escaped before it reaches tmux.
 `install.sh` edits `~/.claude/settings.json` and `~/.codex/hooks.json` (backed up next to them as
 `*.bak.tmux-agent-status`) and only ever adds or removes its own entries.
