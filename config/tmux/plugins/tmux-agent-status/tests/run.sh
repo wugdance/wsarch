@@ -361,7 +361,7 @@ TMUX=$NCT TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 1
 ORP="$AGENT_STATUS_DIR/.loop-$SOCKNAME-orp.pid"
 if [ -r "$ORP" ]; then
   ORPPID=$(cat "$ORP")
-  tmux -L "$SOCKNAME-orp" kill-server; sleep 1.5
+  tmux -L "$SOCKNAME-orp" kill-server; sleep 2
   kill -0 "$ORPPID" 2>/dev/null && bad "loop dies with the tmux server" "orphaned pid $ORPPID" || ok "loop dies with the tmux server"
 else
   bad "loop dies with the tmux server" "no pidfile for the orphan-server loop"

@@ -222,9 +222,10 @@ refresh() {
     if [ -n "$want" ]; then args+=(set-option -w -t "$win" @agent_mark "$want" ';')
     else args+=(set-option -wu -t "$win" @agent_mark ';'); fi
   done
-  [ "$sum" = "$cur" ] && [ ${#args[@]} -eq 0 ] && return 0
+  [ "$sum" = "$cur" ] && [ ${#args[@]} -eq 0 ] && { exec 9>&-; return 0; }
   [ "$sum" = "$cur" ] || args+=(set-option -g @agent_summary "$sum" ';')
   tmux "${args[@]}" refresh-client -S 2>/dev/null || true   # no attached client: not an error
+  exec 9>&-                             # release: a long-lived loop must not hold the lock
 }
 
 # ----------------------------------------------------------- renderer loop --
@@ -270,7 +271,7 @@ cmd_loop() {
     iv=$(opt interval 10)
     case $iv in ''|*[!0-9]*) iv=10 ;; esac
     [ "$iv" -ge 1 ] || iv=1
-    sleep "$iv" &
+    sleep "$iv" 8>&- 9>&- &
     wait "$!" || exit 0
   done
 }
