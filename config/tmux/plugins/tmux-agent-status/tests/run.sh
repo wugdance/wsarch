@@ -198,5 +198,19 @@ else
   bad "adapter contract pinned" "$node_out"
 fi
 
+echo "installer: opencode plugins dir"
+IH="$T/home"; RP="$T/redirected/plugins"
+DEF="$IH/.config/opencode/plugins/tmux-agent-status.js"
+OVR="$RP/tmux-agent-status.js"
+HOME="$IH" bash "$ROOT/install.sh" opencode >/dev/null
+eq "no override: linked into the documented plugins dir" "$(readlink "$DEF")" "$ROOT/adapters/opencode/tmux-agent-status.js"
+HOME="$IH" OPENCODE_PLUGIN_DIR="$RP" bash "$ROOT/install.sh" opencode >/dev/null
+eq "override: linked into the redirected plugins dir" "$(readlink "$OVR")" "$ROOT/adapters/opencode/tmux-agent-status.js"
+[ -L "$DEF" ] && ok "override leaves the default install alone" || bad "override leaves the default install alone" "default link missing"
+HOME="$IH" OPENCODE_PLUGIN_DIR="$RP" bash "$ROOT/install.sh" opencode --uninstall >/dev/null
+[ ! -L "$OVR" ] && ok "uninstall removes the redirected link" || bad "uninstall removes the redirected link" "$OVR"
+HOME="$IH" bash "$ROOT/install.sh" opencode --uninstall >/dev/null
+[ ! -L "$DEF" ] && ok "uninstall removes the default link" || bad "uninstall removes the default link" "$DEF"
+
 echo; echo "passed $pass, failed $fail"
 [ "$fail" = 0 ]

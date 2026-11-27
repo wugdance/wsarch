@@ -2,11 +2,17 @@
 # Wire the agent adapters into each agent's config.
 #   ./install.sh [claude|codex|opencode|pi|all] [--uninstall]
 # Idempotent; backs up any JSON file it edits to <file>.bak.tmux-agent-status.
+#
+# Environment knobs:
+#   AGENT_STATUS_BINDIR  directory for the agent-status binary (default ~/.local/bin)
+#   OPENCODE_PLUGIN_DIR  opencode plugins directory (default ~/.config/opencode/plugins);
+#                        set it when the opencode config root is redirected
 set -eu
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK="$ROOT/adapters/hook.sh"
 MARK="tmux-agent-status"
 BINDIR="${AGENT_STATUS_BINDIR:-$HOME/.local/bin}"
+OPENCODE_PLUGINDIR="${OPENCODE_PLUGIN_DIR:-$HOME/.config/opencode/plugins}"
 target=${1:-all}; action=install; [ "${2:-}" = --uninstall ] && action=uninstall
 [ "$target" = --uninstall ] && { target=all; action=uninstall; }
 
@@ -47,7 +53,7 @@ json_hooks() { # file agent events...
 do_claude()   { json_hooks "$HOME/.claude/settings.json" claude UserPromptSubmit PostToolUse Notification Stop SessionEnd; }
 do_codex()    { json_hooks "$HOME/.codex/hooks.json" codex UserPromptSubmit PostToolUse PermissionRequest Stop
                 if [ "$action" = install ]; then echo "codex: review the new hooks in codex (/hooks) so they are trusted"; fi; }
-do_opencode() { link "$ROOT/adapters/opencode/tmux-agent-status.js" "$HOME/.config/opencode/plugin/tmux-agent-status.js"; }
+do_opencode() { link "$ROOT/adapters/opencode/tmux-agent-status.js" "$OPENCODE_PLUGINDIR/tmux-agent-status.js"; }
 do_pi()       { link "$ROOT/adapters/pi" "$HOME/.pi/agent/extensions/tmux-agent-status"; }
 
 link "$ROOT/bin/agent-status" "$BINDIR/agent-status"

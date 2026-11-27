@@ -122,8 +122,12 @@ step is optional, idempotent and reversible with `--uninstall`):
 |---|---|---|
 | Claude Code | hooks in `~/.claude/settings.json` (existing hooks are kept) | working / waiting / done |
 | Codex | hooks in `~/.codex/hooks.json` | approve the new hooks once with `/hooks` |
-| opencode | plugin symlinked into `~/.config/opencode/plugin/` | sub-agent sessions are ignored |
+| opencode | plugin symlinked into `~/.config/opencode/plugins/` | sub-agent sessions are ignored |
 | pi | extension symlinked into `~/.pi/agent/extensions/` | working / done only (pi has no permission prompts) |
+
+Two environment knobs redirect where the installer puts things: `AGENT_STATUS_BINDIR` for the
+`agent-status` binary, and `OPENCODE_PLUGIN_DIR` for the opencode plugins directory — set the
+latter when your opencode config root is not the default `~/.config/opencode/`.
 
 Verified so far: **pi** (live), **Claude Code** (live: a real `claude -p` run goes working → done → cleared;
 the permission `waiting` path is covered by payload-shape tests, not a live prompt). **Codex** and
