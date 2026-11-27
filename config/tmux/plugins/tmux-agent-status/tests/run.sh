@@ -196,6 +196,27 @@ tm select-window -t "$(win "$P2")"
 "$BIN" jump pane "$P1" ""
 eq "empty client falls back too" "$(tm display-message -p -c "$CLIENT" '#{pane_id}')" "$P1"
 
+echo "fzf pick: no preview, jump on enter"
+mkdir -p "$T/bin"
+fakefzf() { printf '%s\n' "$1" > "$T/bin/fzf"; chmod +x "$T/bin/fzf"; }
+fakefzf 'printf "%s\n" "$@" > "$FAKE_FZF_ARGS"; head -1'
+PATH="$T/bin:$PATH" FAKE_FZF_ARGS="$T/fzf.args" "$BIN" pick "$CLIENT" >/dev/null 2>&1
+want=$(as "$P1" list | head -1 | cut -f1)
+if [ ! -f "$T/fzf.args" ]; then
+  bad "pick runs fzf without preview flags" "the fake fzf was never invoked"
+elif grep -q preview "$T/fzf.args"; then
+  bad "pick runs fzf without preview flags" "$(cat "$T/fzf.args")"
+else
+  ok "pick runs fzf without preview flags"
+fi
+eq "enter jumps to the selected pane" "$(tm display-message -p -c "$CLIENT" '#{pane_id}')" "$want"
+fakefzf 'exit 1'
+before=$(tm display-message -p -c "$CLIENT" '#{pane_id}')
+out=$(PATH="$T/bin:$PATH" "$BIN" pick "$CLIENT" 2>&1); rc=$?
+eq "fzf abort (esc): silent, exit 0" "$rc:$out" "0:"
+eq "fzf abort (esc): no jump" "$(tm display-message -p -c "$CLIENT" '#{pane_id}')" "$before"
+rm -rf "$T/bin"
+
 echo "fzf-less menu + key entry point"
 as "$P1" clear; as "$P1" set working --agent claude; as "$P1" set waiting --agent claude --msg 'ok #(x)'
 # A valid menu either blocks until dismissed (rc 124, tmux < 3.4) or returns 0

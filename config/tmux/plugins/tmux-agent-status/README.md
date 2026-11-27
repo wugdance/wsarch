@@ -19,7 +19,7 @@ and updated by tpm), it is updated by editing its source — never by a plugin
 manager.
 
 <p align="center">
-  <img src="docs/img/demo.gif" alt="tmux-agent-status demo: the bar stays silent while agents work, codex finishing shows a quiet checkmark, claude blocking on a permission prompt shows a warning marker, prefix+a opens a searchable popup across every session with a live preview, and enter jumps straight to the blocked pane" width="900">
+  <img src="docs/img/demo.gif" alt="tmux-agent-status demo: the bar stays silent while agents work, codex finishing shows a quiet checkmark, claude blocking on a permission prompt shows a warning marker, prefix+a opens a searchable popup across every session, and enter jumps straight to the blocked pane" width="900">
 </p>
 
 ## What you see
@@ -52,10 +52,9 @@ twice within 10 seconds for the same one.
 ### 3. `prefix a` (or `prefix A`): search and jump
 
 A popup lists every agent in every session: needs-you first, then done, then working, then agents
-that haven't reported yet (`○`, found by process name). The preview shows the selected pane's
-latest output, here the exact command it is asking permission for.
+that haven't reported yet (`○`, found by process name).
 
-![Agent picker with live preview](docs/img/picker.png)
+![Agent picker](docs/img/picker.png)
 
 Type to filter by agent, session or window. Enter jumps.
 
