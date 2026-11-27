@@ -58,6 +58,19 @@ env -u AGENT_STATUS_DIR XDG_RUNTIME_DIR="$T/xdg-ignored" AGENT_STATUS_PANE=$P1 A
 rm -f "$DEFDIR/${SOCKNAME}_${P1#%}" "$DEFDIR/${SOCKNAME}_${P1#%}.n"
 [ "$DEFHAD" = 1 ] || rmdir "$DEFDIR" 2>/dev/null
 
+echo "dead tmux socket (sandboxed reporter)"
+DSOCK="$T/dead.sock"
+out=$(TMUX="$DSOCK,$$,0" AGENT_STATUS_PANE=$P1 AGENT_STATUS_FOCUSED=1 "$BIN" set done --agent claude 2>&1); rc=$?
+eq "dead socket: set exits 0" "$rc" "0"
+eq "dead socket: set is silent" "$out" ""
+[ -f "$AGENT_STATUS_DIR/dead.sock_${P1#%}" ] && ok "dead socket: record written" || bad "dead socket: record written" "$(ls "$AGENT_STATUS_DIR")"
+rm -f "$AGENT_STATUS_DIR"/dead.sock_*
+printf 'waiting\tclaude\t0\t0\tm\n' > "$AGENT_STATUS_DIR/dead.sock_424242"
+out=$(TMUX="$DSOCK,$$,0" AGENT_STATUS_FOCUSED=1 "$BIN" refresh 2>&1); rc=$?
+eq "unreachable pass: exit 0, silent" "$rc:$out" "0:"
+[ -f "$AGENT_STATUS_DIR/dead.sock_424242" ] && ok "unreachable pass drops nothing" || bad "unreachable pass drops nothing" ""
+rm -f "$AGENT_STATUS_DIR"/dead.sock_*
+
 echo "list ordering"
 first=$(as "$P1" list | head -1 | cut -f1); eq "waiting listed first" "$first" "$P1"
 eq "two reported agents listed" "$(as "$P1" list | grep -vc '○')" "2"
@@ -80,6 +93,16 @@ echo "done while watching leaves no record"
 FOC=1 as "$P3" set working --agent codex
 FOC=1 as "$P3" set "done"
 eq "no record for focused done" "$(as "$P3" list | grep -vc '○')" "1"   # P1 still working
+
+echo "renderer owns the done-while-watching rule"
+F2="$AGENT_STATUS_DIR/${SOCKNAME}_${P2#%}"
+printf 'done\tpi\t0\t0\tx\n' > "$F2"
+FOC=1 as "$P1" refresh
+[ ! -e "$F2" ] && ok "focused done discarded at render time" || bad "focused done discarded at render time" "$F2"
+printf 'done\tpi\t0\t0\tx\n' > "$F2"
+FOC=0 as "$P1" refresh
+[ -e "$F2" ] && ok "unfocused done survives the render pass" || bad "unfocused done survives the render pass" "$F2"
+as "$P2" clear
 
 echo "gc: pane closed / agent back at shell"
 as "$P3" set waiting --agent codex
@@ -128,6 +151,8 @@ tm select-window -t "$(win "$P2")"
 "$BIN" jump next "$CLIENT" "$P2"
 eq "jumps to oldest waiting" "$(tm display-message -p '#{pane_id}')" "$P1"
 as "$P1" clear
+tm select-window -t "$(win "$PSH")"
+FOC=0 as "$P2" set "done"
 "$BIN" jump next "$CLIENT" ""
 eq "falls back to done" "$(tm display-message -p '#{pane_id}')" "$P2"
 

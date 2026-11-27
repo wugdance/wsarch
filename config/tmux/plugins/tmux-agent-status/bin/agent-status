@@ -64,13 +64,17 @@ write_rec() { # path state agent since wstart msg
 
 # ------------------------------------------------------------- tmux state --
 declare -A P_WIN P_LOC P_CMD P_PID
+TMUX_OK=0
 load_panes() {
-  local pid win loc cmd ppid
-  P_WIN=() P_LOC=() P_CMD=() P_PID=()
+  local out pid win loc cmd ppid
+  P_WIN=() P_LOC=() P_CMD=() P_PID=() TMUX_OK=0
+  out=$(tmux list-panes -a -F \
+    "#{pane_id}"$'\t'"#{window_id}"$'\t'"#{session_name}:#{window_name}#{?#{>:#{window_panes},1}, (pane #{pane_index}),}"$'\t'"#{pane_current_command}"$'\t'"#{pane_pid}" 2>/dev/null) || return 0
+  [ -n "$out" ] || return 0
+  TMUX_OK=1
   while IFS=$'\t' read -r pid win loc cmd ppid; do
     P_WIN[$pid]=$win P_LOC[$pid]=$loc P_CMD[$pid]=$cmd P_PID[$pid]=$ppid
-  done < <(tmux list-panes -a -F \
-    "#{pane_id}"$'\t'"#{window_id}"$'\t'"#{session_name}:#{window_name}#{?#{>:#{window_panes},1}, (pane #{pane_index}),}"$'\t'"#{pane_current_command}"$'\t'"#{pane_pid}" 2>/dev/null)
+  done <<<"$out"
 }
 
 # Is the user looking at this pane right now?
@@ -123,6 +127,11 @@ RECS=()
 declare -A KNOWN
 scan() {
   load_panes
+  [ "$TMUX_OK" = 1 ] || return 0
+  _scan_live
+}
+
+_scan_live() {
   load_ps
   AGENT_NAMES=$(opt agents 'pi claude codex opencode')
   RECS=() KNOWN=()
@@ -138,6 +147,7 @@ scan() {
       [ "$TREE_ALIVE" = 1 ] || { rm -f "$f" "$f.n"; continue; }
     elif is_shell "${P_CMD[$pane]}"; then rm -f "$f" "$f.n"; continue; fi
     read_rec "$f" || continue
+    if [ "$R_STATE" = done ] && focused "$pane"; then rm -f "$f"; continue; fi
     case $R_STATE in
       waiting) rank=0 ;; done) rank=1 ;; working) rank=2 ;;
       *) rm -f "$f"; continue ;;
@@ -164,8 +174,10 @@ sorted_recs() {
 
 # Recompute the status-bar summary and per-window markers.
 refresh() {
+  load_panes
+  [ "$TMUX_OK" = 1 ] || return 0
   if command -v flock >/dev/null 2>&1; then exec 9>"$DIR/.lock"; flock -w 3 9 || true; fi
-  scan
+  _scan_live
   local waiting=0 done_=0 line pane st win
   declare -A mark
   for line in "${RECS[@]}"; do
@@ -255,12 +267,7 @@ cmd_set() {
   msg=${msg//[[:cntrl:]]/ }; msg=${msg:0:200}
   agent=${agent//[^A-Za-z0-9._-]/_}; agent=${agent:0:32}
 
-  # Finished while the user is watching: nothing to report.
-  if [ "$state" = "done" ] && focused "$pane"; then
-    rm -f "$f"
-  else
-    write_rec "$f" "$state" "$agent" "$since" "$wstart" "$msg"
-  fi
+  write_rec "$f" "$state" "$agent" "$since" "$wstart" "$msg"
   should_banner "$pane" "$state" "$prev" && banner "$pane" "$agent" "$msg"
   refresh
 }

@@ -204,9 +204,14 @@ path that never derives from the caller's environment, so a reporter running ins
 renderer outside resolve the same directory. Every change recomputes two tmux options,
 `@agent_summary` and `@agent_mark`, so the bar updates instantly and nothing polls.
 
-- Records of closed panes, or panes with no process left except a shell, are dropped automatically
-  (decided from the pane's process tree, so wrappers like `sh -c "agent; …"` are fine).
-- A `done` that arrives while you are watching that pane is never recorded.
+- Records of closed panes, or panes with no process left except a shell, are dropped at render time
+  (decided from the pane's process tree, so wrappers like `sh -c "agent; …"` are fine). A render pass
+  that cannot reach tmux drops nothing — a broken connection never erases live records.
+- A `done` on the pane you are currently watching is discarded at render time, so the bar never shows
+  ✓ for what you already see.
+- `set` only writes the record: an agent reporter that cannot reach tmux (a sandboxed agent) still
+  records its state. When tmux is reachable, `set` additionally triggers a render pass so the bar
+  updates instantly.
 - Everything is a silent no-op outside tmux, and hooks never fail or slow the agent.
 
 ```
