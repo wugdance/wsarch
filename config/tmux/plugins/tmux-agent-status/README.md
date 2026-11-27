@@ -1,6 +1,5 @@
 # tmux-agent-status
 
-[![ci](https://github.com/gs/tmux-agent-status/actions/workflows/ci.yml/badge.svg)](https://github.com/gs/tmux-agent-status/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![tmux >= 3.2](https://img.shields.io/badge/tmux-%E2%89%A5%203.2-1bb91f.svg)](#requirements)
 
@@ -9,6 +8,15 @@ calls, no desktop notifications, no daemon. For Claude Code, Codex, opencode and
 shown while an agent works. When one needs you — blocked on a permission, or just finished — you
 get a small marker in the bar, plus a searchable popup to jump straight to it. **It lives entirely
 inside tmux.**
+
+This copy is a **vendored plugin**: its source is tracked in the dotfiles repo
+(`config/tmux/plugins/tmux-agent-status/`) and maintained there by `wugdance`.
+It descends from the now-unmaintained upstream `gs/tmux-agent-status`
+([ADR 0001](../../../../docs/adr/0001-vendor-tmux-agent-status.md)); the
+`wugdance/tmux-agent-status` name marks ownership and is not a GitHub
+repository. Unlike the **managed plugins** in the same tmux config (installed
+and updated by tpm), it is updated by editing its source — never by a plugin
+manager.
 
 <p align="center">
   <img src="docs/img/demo.gif" alt="tmux-agent-status demo: the bar stays silent while agents work, codex finishing shows a quiet checkmark, claude blocking on a permission prompt shows a warning marker, prefix+a opens a searchable popup across every session with a live preview, and enter jumps straight to the blocked pane" width="900">
@@ -69,7 +77,7 @@ Answer it and the warning clears itself. The finished agent's `✓` waits for yo
 |---|---|---|
 | **tmux ≥ 3.2** | `display-popup`, array hooks | required |
 | **bash ≥ 4.2** | associative arrays | required. macOS ships 3.2: `brew install bash` |
-| **git** | clone / TPM | to install |
+| **git** | the dotfiles repo and tpm | to install |
 | **procps** (`ps`) | knows when an agent has really exited | required in practice; without it the plugin falls back to the foreground command name, which is less reliable for wrapper scripts |
 | **coreutils, sed, awk, util-linux** (`readlink -f`, `sort`, `flock`) | ordinary plumbing | present on any normal Linux; `flock` is optional |
 | **fzf** | the searchable popup | optional. Without it `prefix a` opens a plain numbered tmux menu |
@@ -84,34 +92,30 @@ runtimes (Node), so they need nothing extra.
 
 ## Install
 
-**Quick start (TPM):** needs [TPM](https://github.com/tmux-plugins/tpm) installed first.
+There is nothing to fetch: the plugin is vendored in the dotfiles repo, and
+`~/.config/tmux` is a symlink into that repo, so the directory tpm sees
+(`~/.config/tmux/plugins/tmux-agent-status`) **is** the repo copy — exactly one
+physical install. On a fresh machine, the dotfiles bootstrap (`boot/modules/tmux.sh`)
+sets up tmux and tpm, and the plugin is already in place.
+
+`tmux.conf` loads it through its `@plugin` declaration, like any other plugin:
 
 ```tmux
-# ~/.tmux.conf
-set -g @plugin 'gs/tmux-agent-status'
+set -g @plugin 'wugdance/tmux-agent-status'
 ```
 
-```sh
-tmux source ~/.tmux.conf   # then press prefix + I to fetch the plugin
-~/.tmux/plugins/tmux-agent-status/install.sh all   # wire up every installed agent
-```
-
-That's it — two commands, no binary to download, no config to hand-edit. `install.sh all` is
-idempotent and safe to re-run; add `--uninstall` to undo it.
-
-**Without TPM**, add to `tmux.conf`, *after* your status-bar options (use the path you cloned this
-repo into):
-
-```tmux
-run-shell /path/to/tmux-agent-status/agent-status.tmux
-```
+tpm runs the plugin's activation script through that line, but tpm's update
+(`prefix + U`) deliberately does not apply to this plugin: the vendored copy
+carries no git metadata of its own, and an update would clobber local changes.
+To change it, edit its
+source in the repo ([ADR 0001](../../../../docs/adr/0001-vendor-tmux-agent-status.md)).
 
 The plugin prepends `#{@agent_summary}` to `status-right` and appends a marker to the window formats.
 Set `@agent-status-modify-status off` / `@agent-status-modify-window-format off` to place
 `#{@agent_summary}` / `#{@agent_mark}` yourself.
 
-Then connect the agents — this is the same step the TPM quick start above already ran for you via
-`install.sh all`; run it yourself if you installed without TPM, or to wire up individual agents (each
+Then connect the agents, from the plugin's directory in the repo
+(`config/tmux/plugins/tmux-agent-status/`; each
 step is optional, idempotent and reversible with `--uninstall`):
 
 ```sh
@@ -122,7 +126,7 @@ step is optional, idempotent and reversible with `--uninstall`):
 |---|---|---|
 | Claude Code | hooks in `~/.claude/settings.json` (existing hooks are kept) | working / waiting / done |
 | Codex | hooks in `~/.codex/hooks.json` | approve the new hooks once with `/hooks` |
-| opencode | plugin symlinked into `~/.config/opencode/plugins/` | sub-agent sessions are ignored |
+| opencode | v2 plugin symlinked into `~/.config/opencode/plugins/` | sub-agent sessions are ignored; see [The opencode adapter](#the-opencode-adapter) |
 | pi | extension symlinked into `~/.pi/agent/extensions/` | working / done only (pi has no permission prompts) |
 
 Two environment knobs redirect where the installer puts things: `AGENT_STATUS_BINDIR` for the
@@ -132,9 +136,27 @@ touches the directory the knob points at when it runs, so uninstall with the sam
 installed with.
 
 Verified so far: **pi** (live), **Claude Code** (live: a real `claude -p` run goes working → done → cleared;
-the permission `waiting` path is covered by payload-shape tests, not a live prompt). **Codex** and
-**opencode** adapters are written against their documented events but **not yet run live**: please
-report what you see.
+the permission `waiting` path is covered by payload-shape tests, not a live prompt), **opencode**
+(live under opencode v2: the adapter loads as a v2 promise plugin and drives working / waiting /
+done; see [The opencode adapter](#the-opencode-adapter)). The **Codex** adapter is written against
+its documented events but **not yet run live**: please report what you see.
+
+### The opencode adapter
+
+The adapter is an opencode **v2 promise plugin**: a dependency-free module whose default export is
+`{ id, setup }`. `setup` subscribes to the event bus (`session.created`, `session.status`,
+`permission.asked`, `permission.replied`) and maps events onto the plugin's states: `busy` →
+working, `idle` → done, a permission ask → waiting with the action as its message, a permission
+reply → back to working. Sub-agent sessions (created with a `parentID`) are ignored, so background
+subagents cannot flip your pane's state. A retrying agent keeps its previous state.
+
+**How status lands in the right pane:** each opencode TUI spawns its own server process in the pane
+where it was launched, and that server inherits the pane's `TMUX_PANE`. The adapter gates on that
+variable, so with several opencode instances in different panes every event is attributed to its own
+pane with no mapping machinery.
+
+**Known limitation:** a second TUI attached to an existing instance shares that instance's server,
+which lives in the originating pane — its status reports there, not into the attached TUI's pane.
 
 Agents that were already running when you installed keep running without reporting: restart them
 (in pi, `/reload`). They still appear in the list as `○` because they are found by process name.
@@ -209,7 +231,8 @@ tests/run.sh          # runs against a private tmux server
 shellcheck -x -S warning bin/agent-status adapters/hook.sh agent-status.tmux install.sh
 ```
 
-CI ([status](https://github.com/gs/tmux-agent-status/actions)) runs both on every push.
+The adapter contract is pinned by a node test (`tests/`), so a future opencode
+API change fails a test instead of failing silently in the status bar.
 
 ## License
 
