@@ -17,7 +17,7 @@ export default {
     const children = new Set()
     const controller = new AbortController()
     const events = ctx.event.subscribe({
-      types: ["session.created", "session.status", "session.idle", "permission.asked", "permission.replied"],
+      types: ["session.created", "session.status", "permission.asked", "permission.replied"],
       signal: controller.signal,
     })
     const loop = (async () => {
@@ -30,8 +30,6 @@ export default {
             if (children.has(d.sessionID)) continue
             if (d.status?.type === "busy") run("set", "working")
             else if (d.status?.type === "idle") run("set", "done")
-          } else if (event.type === "session.idle") {
-            if (!children.has(d.sessionID)) run("set", "done")
           } else if (event.type === "permission.asked") {
             if (!children.has(d.sessionID)) run("set", "waiting", "--msg", `permission: ${d.action ?? ""}`)
           } else if (event.type === "permission.replied") {
