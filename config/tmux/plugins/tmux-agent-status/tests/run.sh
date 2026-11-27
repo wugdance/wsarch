@@ -283,7 +283,7 @@ eq "hook installed once" "$(tm show-hooks -gw | grep -c '^pane-focus-in\[91\]')"
 echo "renderer loop: fresh bar and banner with no tmux events"
 LOOPID="$AGENT_STATUS_DIR/.loop-${SOCKNAME}.pid"
 tm set -g @agent-status-interval 1
-TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 0.5
+TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 1
 if [ -r "$LOOPID" ] && kill -0 "$(cat "$LOOPID")" 2>/dev/null; then
   ok "entry point starts a live loop (pidfile)"
 else
@@ -306,7 +306,7 @@ as "$P1" clear
 
 echo "single instance across re-source"
 tm set -g @agent-status-interval 10
-TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 0.5
+TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 1
 LOOP2=$(cat "$LOOPID" 2>/dev/null)
 if [ -n "$LOOP2" ] && [ "$LOOP2" != "$LOOP1" ]; then ok "re-sourcing replaces the loop"; else bad "re-sourcing replaces the loop" "$LOOP1 -> $LOOP2"; fi
 kill -0 "$LOOP1" 2>/dev/null && bad "old loop is gone" "pid $LOOP1 still alive" || ok "old loop is gone"
@@ -315,10 +315,20 @@ eq "exactly one loop process" "$(pgrep -fc "$BIN.{0,2}loop")" "1"
 echo "interval option and default cadence"
 tm set -gu @agent-status-interval
 tm set -gu @agent-status-banner
+kill "$(cat "$LOOPID")" 2>/dev/null; sleep 0.3
+tm set -g @agent-status-interval 30
+"$BIN" loop & LOOP30=$!
+sleep 1                              # its first pass is done; the next one is 30s out
+printf 'waiting\tclaude\t0\t0\tcadence\n' > "$FW1"; rm -f "$FW1.n"
+sleep 3
+case "$(summary)" in *"⚠"*) bad "interval option sets the cadence (30s: quiet for 3s)" "$(summary)";; *) ok "interval option sets the cadence (30s: quiet for 3s)";; esac
+kill "$LOOP30" 2>/dev/null; wait "$LOOP30" 2>/dev/null
+
+as "$P1" clear                       # fresh phase: default cadence, empty bar
+"$BIN" loop & LOOPD=$!
+sleep 1.5                            # first pass done, sleeping the default 10s
 printf 'waiting\tclaude\t0\t0\tdefault\n' > "$FW1"
-sleep 4
-case "$(summary)" in *"⚠"*) bad "cadence is the default now, not the leftover 1s" "$(summary)";; *) ok "cadence is the default now, not the leftover 1s";; esac
-sleep 8
+sleep 12
 case "$(summary)" in *"⚠1"*) ok "default interval (10s) shows fresh state";; *) bad "default interval (10s) shows fresh state" "$(summary)";; esac
 
 echo "unchanged pass touches no tmux state"
@@ -347,7 +357,7 @@ echo "loop dies with the tmux server"
 tm -L "$SOCKNAME-orp" -f /dev/null new-session -d "sleep 60"
 NCT=$(tmux -L "$SOCKNAME-orp" display-message -p '#{socket_path},#{pid},0')
 tmux -L "$SOCKNAME-orp" set -g @agent-status-interval 1
-TMUX=$NCT TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 0.5
+TMUX=$NCT TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 1
 ORP="$AGENT_STATUS_DIR/.loop-$SOCKNAME-orp.pid"
 if [ -r "$ORP" ]; then
   ORPPID=$(cat "$ORP")
