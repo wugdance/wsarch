@@ -24,3 +24,15 @@ HISTTIMEFORMAT='%F %T  '
 
 # Don't store duplicates.
 HISTCONTROL=erasedups
+
+__history_success_only() {
+    local status=$?
+
+    if [[ -n ${__history_primed-} ]]; then
+        (( status != 0 )) && history -d "$((HISTCMD - 1))" 2>/dev/null
+    else
+        __history_primed=1
+    fi
+
+    return "$status"
+}

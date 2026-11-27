@@ -40,6 +40,7 @@ export OPENCODE_DISABLE_DEFAULT_PLUGINS=true
 
 export NODE_EXTRA_CA_CERTS="/etc/ssl/certs/ca-certificates.crt"
 
-
+PROMPT_COMMAND="__history_success_only${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+#
 # Starship init has to be at the end of the config.
 eval "$(starship init bash)"
