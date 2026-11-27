@@ -43,7 +43,7 @@ focus that pane, with nothing to dismiss.
 ### 2. When an agent needs you
 
 The `⚠` stays in the bar until you deal with it. If you want a nudge as well, turn on the banner
-(`set -g @agent-status-banner on`): for a few seconds the status line of every attached client shows
+(`set -g @agent-status-banner on`): the next render pass shows on every attached client's status line
 which agent is blocked and where. It never shows if you're already looking at that pane, and never
 twice within 10 seconds for the same one.
 
@@ -173,11 +173,14 @@ found too. A bare word in the arguments (`grep pi`) is not matched.
 
 ## Banner (optional, off by default)
 
-A short message on the status line when an agent starts **waiting** (not when it finishes). It is the
-only "notification" the plugin has, and it stays inside tmux: nothing is sent to your desktop, so it
-also works over SSH and on machines with no notification daemon.
+A short message on the status line when a render pass finds an agent **waiting** on a pane you are not
+looking at (not when it finishes). The reporter never touches tmux, so a record written by a sandboxed
+agent still raises the banner on the next render pass. It is the only "notification" the plugin has, and
+it stays inside tmux: nothing is sent to your desktop, so it also works over SSH and on machines with no
+notification daemon.
 
-- Skipped when you're looking at that pane; repeats for the same pane within `debounce` seconds are dropped.
+- Skipped when you're looking at that pane; a waiting episode banners once no matter how many render
+  passes see it, and a new episode within `debounce` seconds of the last banner stays quiet.
 - Enable: `set -g @agent-status-banner on`. Length: `@agent-status-banner-ms` (default 5000).
 
 ## Options
@@ -189,7 +192,7 @@ also works over SSH and on machines with no notification daemon.
 | `key-pick` | `a A` | keys for the popup; `""` to skip |
 | `key-next` | none | key for jump-to-oldest-waiting |
 | `agents` | `pi claude codex opencode` | process names listed before they report |
-| `banner` | `off` | status-line banner when an agent starts waiting |
+| `banner` | `off` | status-line banner when a render pass finds an agent waiting |
 | `banner-ms` | `5000` | how long the banner stays |
 | `debounce` | `10` | min seconds between banners per pane |
 | `icon-waiting` / `icon-done` | `⚠` / `✓` | bar and window markers |

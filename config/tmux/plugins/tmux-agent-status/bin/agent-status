@@ -4,7 +4,7 @@
 #   agent-status set <working|waiting|done> [--agent NAME] [--msg TEXT]
 #   agent-status clear            drop this pane's record (agent exited)
 #   agent-status seen [PANE]      clear a "done" the user is now looking at
-#   agent-status refresh          gc dead panes, rebuild bar + window markers
+#   agent-status refresh          gc dead panes, rebuild bar + markers, banner waiting agents
 #   agent-status list             TSV for fzf: pane <TAB> display line
 #   agent-status open [CLIENT]    what the key runs: fzf popup, or a plain menu without fzf
 #   agent-status pick [CLIENT]    fzf popup over all agents, jump on <enter>
@@ -178,13 +178,13 @@ refresh() {
   [ "$TMUX_OK" = 1 ] || return 0
   if command -v flock >/dev/null 2>&1; then exec 9>"$DIR/.lock"; flock -w 3 9 || true; fi
   _scan_live
-  local waiting=0 done_=0 line pane st win
+  local waiting=0 done_=0 line pane st win since agent msg
   declare -A mark
   for line in "${RECS[@]}"; do
-    IFS=$'\t' read -r _ _ pane st _ <<<"$line"
+    IFS=$'\t' read -r _ since pane st agent msg <<<"$line"
     win=${P_WIN[$pane]}
     case $st in
-      waiting) waiting=$((waiting + 1)); mark[$win]=w ;;
+      waiting) waiting=$((waiting + 1)); mark[$win]=w; render_banner "$pane" "$agent" "$since" "$msg" ;;
       done)    done_=$((done_ + 1)); [ "${mark[$win]:-}" = w ] || mark[$win]=d ;;
     esac
   done
@@ -215,8 +215,9 @@ refresh() {
 # ------------------------------------------------------------------ banner --
 pane_loc() { tmux display-message -p -t "$1" '#{session_name}:#{window_name}#{?#{>:#{window_panes},1}, (pane #{pane_index}),}' 2>/dev/null; }
 
-# Optional: a short message on every client's status line when an agent starts
-# waiting. tmux only: nothing outside the terminal is ever touched.
+# A short message on every client's status line, raised by the render path
+# (see render_banner) when a pass finds an agent waiting on an unfocused pane.
+# tmux only: nothing outside the terminal is ever touched.
 banner() { # pane agent msg
   local text c
   text="$2 needs you · $(pane_loc "$1")${3:+ — $3}"
@@ -226,17 +227,20 @@ banner() { # pane agent msg
   done < <(tmux list-clients -F '#{client_name}' 2>/dev/null)
 }
 
-should_banner() { # pane state prev
-  local pane=$1 state=$2 prev=$3
-  truthy "$(opt banner off)" || return 1
-  [ "$state" = waiting ] && [ "$prev" != waiting ] || return 1
-  focused "$pane" && return 1              # you are looking at it already
-  local stamp last=0
-  rec_path "$pane"; stamp="$REC.n"
-  [ -r "$stamp" ] && read -r last <"$stamp"
-  [ $((NOW - last)) -ge "$(opt debounce 10)" ] || return 1
-  printf '%s\n' "$NOW" >"$stamp"
-  return 0
+# The .n stamp holds "<time> <since>": the second field marks the waiting
+# episode already announced, so a record that stays waiting never re-banners
+# no matter how many passes see it; the first field debounces a new episode
+# that starts right after the previous banner.
+render_banner() { # pane agent since msg
+  truthy "$(opt banner off)" || return 0
+  focused "$1" && return 0              # you are looking at it already
+  local stamp last=0 ep=""
+  rec_path "$1"; stamp="$REC.n"
+  [ -r "$stamp" ] && read -r last ep <"$stamp"
+  [ "$ep" = "$3" ] && return 0
+  [ $((NOW - last)) -ge "$(opt debounce 10)" ] || return 0
+  banner "$1" "$2" "$4"
+  printf '%s %s\n' "$NOW" "$3" >"$stamp"
 }
 
 # --------------------------------------------------------------- commands --
@@ -268,7 +272,6 @@ cmd_set() {
   agent=${agent//[^A-Za-z0-9._-]/_}; agent=${agent:0:32}
 
   write_rec "$f" "$state" "$agent" "$since" "$wstart" "$msg"
-  should_banner "$pane" "$state" "$prev" && banner "$pane" "$agent" "$msg"
   refresh
 }
 

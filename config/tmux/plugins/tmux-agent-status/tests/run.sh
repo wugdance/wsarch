@@ -141,6 +141,39 @@ eq "done never shows a banner" "$(( $(msgs) - base ))" "1"
 tm set -gu @agent-status-banner; tm set -gu @agent-status-debounce
 as "$P1" clear
 
+echo "banner fires from the render path"
+tm set -g @agent-status-banner on
+FW1="$AGENT_STATUS_DIR/${SOCKNAME}_${P1#%}"
+base2=$(msgs)
+printf 'waiting\tclaude\t0\t0\twritten blind\n' > "$FW1"
+rm -f "$FW1.n"
+FOC=0 as "$P1" refresh; sleep 0.3
+eq "a waiting record on an unfocused pane banners on the next pass" "$(( $(msgs) - base2 ))" "1"
+tm show-messages -t "$CLIENT" | grep -q 'claude needs you · main:.*written blind' \
+  && ok "render banner text: agent, place, message" || bad "render banner text" "$(tm show-messages -t "$CLIENT" | tail -2)"
+FOC=0 as "$P1" refresh; sleep 0.3
+eq "repeated passes announce a waiting episode at most once" "$(( $(msgs) - base2 ))" "1"
+printf 'waiting\tclaude\t%s\t0\tflapped\n' "$(date +%s)" > "$FW1"
+FOC=0 as "$P1" refresh; sleep 0.3
+eq "a new episode right after a banner stays quiet (debounce)" "$(( $(msgs) - base2 ))" "1"
+tm set -g @agent-status-debounce 0
+FOC=0 as "$P1" refresh; sleep 0.3
+eq "debounce 0 lets the new episode banner on the next pass" "$(( $(msgs) - base2 ))" "2"
+tm set -gu @agent-status-debounce
+rm -f "$FW1.n"
+FOC=1 as "$P1" refresh; sleep 0.3
+eq "a focused waiting record never banners" "$(( $(msgs) - base2 ))" "2"
+FOC=0 as "$P1" refresh; sleep 0.3
+eq "the banner waits until the pane is unfocused" "$(( $(msgs) - base2 ))" "3"
+tm set -g @agent-status-banner off
+FOC=0 as "$P1" refresh; sleep 0.3
+eq "banner off: render pass is silent" "$(( $(msgs) - base2 ))" "3"
+tm set -gu @agent-status-banner
+rm -f "$FW1" "$FW1.n"
+out=$(TMUX="$DSOCK,$$,0" AGENT_STATUS_PANE=$P1 AGENT_STATUS_FOCUSED=0 "$BIN" set waiting --agent claude 2>&1)
+eq "dead socket: set banners nothing" "$out" ""
+rm -f "$AGENT_STATUS_DIR"/dead.sock_*
+
 echo "jump next"
 as "$P1" clear; as "$P2" clear
 as "$P1" set working --agent claude
