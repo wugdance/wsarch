@@ -37,6 +37,7 @@ return {
                 and (
                     string.match(bufname, "SKILL.md")
                     or (string.match(bufname, "work/nuke"))
+                    or (string.match(bufname, "GLOSSARY.md"))
                 )
             then
                 -- Return nothing to skip format on save
