@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -151,4 +151,83 @@ test("cleanup aborts the subscription and the loop settles", async () => {
   assert.ok(settled instanceof Promise)
   await settled
   assert.deepEqual(readRecord(), [])
+})
+
+const ADAPTER_SRC = readFileSync(new URL("../adapters/opencode/tmux-agent-status.js", import.meta.url), "utf8")
+
+async function withBinUnset(record, run) {
+  const prevBin = process.env.AGENT_STATUS_BIN
+  delete process.env.AGENT_STATUS_BIN
+  try {
+    return await run(record)
+  } finally {
+    if (prevBin === undefined) delete process.env.AGENT_STATUS_BIN
+    else process.env.AGENT_STATUS_BIN = prevBin
+  }
+}
+
+function bareTree(prefix, { bin = true } = {}) {
+  const tree = mkdtempSync(join(tmpdir(), prefix))
+  const root = join(tree, "tmux-agent-status")
+  mkdirSync(join(root, "adapters", "opencode"), { recursive: true })
+  writeFileSync(join(root, "adapters", "opencode", "tmux-agent-status.js"), ADAPTER_SRC)
+  if (bin) {
+    mkdirSync(join(root, "bin"))
+    writeFileSync(
+      join(root, "bin", "agent-status"),
+      `#!/bin/sh\nprintf '%s\\n' "$*" >> "${join(tree, "invocations")}"\n`,
+      { mode: 0o755 },
+    )
+  }
+  return { tree, entry: join(root, "adapters", "opencode", "tmux-agent-status.js") }
+}
+
+async function spawnViaBareTree(link) {
+  const { tree, entry } = bareTree("tas-locate-")
+  const record = join(tree, "invocations")
+  if (link) {
+    const plugins = join(tree, "plugins")
+    mkdirSync(plugins)
+    symlinkSync(entry, join(plugins, "tmux-agent-status.js"))
+  }
+  await withBinUnset(record, async () => {
+    const lines = () => {
+      try {
+        return readFileSync(record, "utf8")
+      } catch {
+        return ""
+      }
+    }
+    const bare = (await import(link ? join(tree, "plugins", "tmux-agent-status.js") : entry)).default
+    const fake = fakeEventDomain()
+    const cleanup = await bare.setup(fake.ctx)
+    fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "busy" } } })
+    const start = Date.now()
+    for (;;) {
+      if (lines().includes("set working --agent opencode")) break
+      if (Date.now() - start > 2000) throw new Error(`bin never invoked; got ${lines() || "(none)"}`)
+      await sleep(5)
+    }
+    await cleanup()
+  })
+}
+
+test("with no override, the adapter spawns bin/agent-status next to its module", async () => {
+  await spawnViaBareTree(false)
+})
+
+test("through an install symlink, the adapter still finds the repo's bin", async () => {
+  await spawnViaBareTree(true)
+})
+
+test("a missing sibling bin never breaks the adapter", async () => {
+  const { tree, entry } = bareTree("tas-nobin-", { bin: false })
+  await withBinUnset(null, async () => {
+    const bare = (await import(entry)).default
+    const fake = fakeEventDomain()
+    const cleanup = await bare.setup(fake.ctx)
+    fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "busy" } } })
+    await expectNoInvocation(0)
+    await cleanup()
+  })
 })

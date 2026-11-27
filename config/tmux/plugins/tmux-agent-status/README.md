@@ -147,7 +147,9 @@ The adapter is an opencode **v2 promise plugin**: a dependency-free module whose
 `permission.asked`, `permission.replied`) and maps events onto the plugin's states: `busy` →
 working, `idle` → done, a permission ask → waiting with the action as its message, a permission
 reply → back to working. Sub-agent sessions (created with a `parentID`) are ignored, so background
-subagents cannot flip your pane's state. A retrying agent keeps its previous state.
+subagents cannot flip your pane's state. A retrying agent keeps its previous state. The adapter
+spawns the `bin/agent-status` that sits next to its own module, so nothing has to be installed onto
+PATH (sandboxed agents included); set `AGENT_STATUS_BIN` to point somewhere else.
 
 **How status lands in the right pane:** each opencode TUI spawns its own server process in the pane
 where it was launched, and that server inherits the pane's `TMUX_PANE`. The adapter gates on that

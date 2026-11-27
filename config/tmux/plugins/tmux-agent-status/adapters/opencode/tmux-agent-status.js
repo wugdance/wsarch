@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process"
+import { fileURLToPath } from "node:url"
 
-const BIN = process.env.AGENT_STATUS_BIN || "agent-status"
+const BIN = process.env.AGENT_STATUS_BIN
+  || fileURLToPath(new URL("../../bin/agent-status", import.meta.url))
 
 const run = (...args) => {
   if (!process.env.TMUX_PANE) return
