@@ -1,4 +1,5 @@
 config/tmux/plugins/*
+!config/tmux/plugins/tmux-agent-status
 config/neovim/lua/config/local.lua
 config/pi/models.json
 config/pi/sessions/*
