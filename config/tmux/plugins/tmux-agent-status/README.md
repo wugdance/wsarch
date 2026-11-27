@@ -127,7 +127,9 @@ step is optional, idempotent and reversible with `--uninstall`):
 
 Two environment knobs redirect where the installer puts things: `AGENT_STATUS_BINDIR` for the
 `agent-status` binary, and `OPENCODE_PLUGIN_DIR` for the opencode plugins directory — set the
-latter when your opencode config root is not the default `~/.config/opencode/`.
+latter when your opencode config root is not the default `~/.config/opencode/`. Uninstall only
+touches the directory the knob points at when it runs, so uninstall with the same value you
+installed with.
 
 Verified so far: **pi** (live), **Claude Code** (live: a real `claude -p` run goes working → done → cleared;
 the permission `waiting` path is covered by payload-shape tests, not a live prompt). **Codex** and
