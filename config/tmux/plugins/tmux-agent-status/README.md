@@ -196,6 +196,7 @@ notification daemon.
 | `banner` | `off` | status-line banner when a render pass finds an agent waiting |
 | `banner-ms` | `5000` | how long the banner stays |
 | `debounce` | `10` | min seconds between banners per pane |
+| `interval` | `10` | seconds between background render passes (re-sourcing replaces the running loop) |
 | `icon-waiting` / `icon-done` | `⚠` / `✓` | bar and window markers |
 | `color-waiting` / `color-done` | `yellow` / `green` | |
 | `modify-status` / `modify-window-format` | `on` | let the plugin edit `status-right` / window formats |
@@ -205,8 +206,11 @@ notification daemon.
 Agents push their state through hooks: `agent-status set working|waiting|done`. The state is one small
 file per pane in `/tmp/agent-status-$UID/` (override with `AGENT_STATUS_DIR`). The default is a fixed
 path that never derives from the caller's environment, so a reporter running inside a sandbox and the
-renderer outside resolve the same directory. Every change recomputes two tmux options,
-`@agent_summary` and `@agent_mark`, so the bar updates instantly and nothing polls.
+renderer outside resolve the same directory. A render pass recomputes two tmux options, `@agent_summary`
+and `@agent_mark`. The entry point starts one background renderer that runs a pass every
+`@agent-status-interval` seconds (default 10): bar and banner stay fresh with no tmux events, and a
+pass that finds nothing changed touches no tmux state. tmux events still trigger an extra instant pass,
+and re-sourcing the config replaces the running loop instead of stacking a second one.
 
 - Records of closed panes, or panes with no process left except a shell, are dropped at render time
   (decided from the pane's process tree, so wrappers like `sh -c "agent; …"` are fine). A render pass

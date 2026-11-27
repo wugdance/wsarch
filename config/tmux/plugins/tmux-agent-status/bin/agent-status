@@ -5,6 +5,7 @@
 #   agent-status clear            drop this pane's record (agent exited)
 #   agent-status seen [PANE]      clear a "done" the user is now looking at
 #   agent-status refresh          gc dead panes, rebuild bar + markers, banner waiting agents
+#   agent-status loop             background renderer: refresh every @agent-status-interval seconds
 #   agent-status list             TSV for fzf: pane <TAB> display line
 #   agent-status open [CLIENT]    what the key runs: fzf popup, or a plain menu without fzf
 #   agent-status pick [CLIENT]    fzf popup over all agents, jump on <enter>
@@ -197,6 +198,15 @@ refresh() {
   [ "$waiting" -gt 0 ] && sum+="#[fg=$cw,bold]$iw$waiting#[default] "
   [ "$done_" -gt 0 ]   && sum+="#[fg=$cd]$idn$done_#[default] "
 
+  # The background loop reruns this pass every few seconds: touch tmux only
+  # for values that actually changed.
+  local cur; cur=$(tmux show-option -gqv @agent_summary 2>/dev/null)
+  local -A curm=()
+  local w m want
+  while IFS=$'\t' read -r w m; do
+    [ -n "$w" ] && curm[$w]=${m:-}
+  done < <(tmux list-windows -a -F '#{window_id}'$'\t''#{@agent_mark}' 2>/dev/null)
+
   local -a args=()
   local -A seenw=()
   for pane in "${!P_WIN[@]}"; do
@@ -204,12 +214,65 @@ refresh() {
     [ -n "${seenw[$win]:-}" ] && continue
     seenw[$win]=1
     case ${mark[$win]:-} in
-      w) args+=(set-option -w -t "$win" @agent_mark "#[fg=$cw,bold]$iw#[default]" ';') ;;
-      d) args+=(set-option -w -t "$win" @agent_mark "#[fg=$cd]$idn#[default]" ';') ;;
-      *) args+=(set-option -wu -t "$win" @agent_mark ';') ;;
+      w) want="#[fg=$cw,bold]$iw#[default]" ;;
+      d) want="#[fg=$cd]$idn#[default]" ;;
+      *) want="" ;;
     esac
+    [ "${curm[$win]:-}" = "$want" ] && continue
+    if [ -n "$want" ]; then args+=(set-option -w -t "$win" @agent_mark "$want" ';')
+    else args+=(set-option -wu -t "$win" @agent_mark ';'); fi
   done
-  tmux "${args[@]}" set-option -g @agent_summary "$sum" ';' refresh-client -S 2>/dev/null || true   # no attached client: not an error
+  [ "$sum" = "$cur" ] && [ ${#args[@]} -eq 0 ] && return 0
+  [ "$sum" = "$cur" ] || args+=(set-option -g @agent_summary "$sum" ';')
+  tmux "${args[@]}" refresh-client -S 2>/dev/null || true   # no attached client: not an error
+}
+
+# ----------------------------------------------------------- renderer loop --
+# The entry point starts one of these (a tmux run-shell job): a render pass
+# every @agent-status-interval seconds, so bar and banner move with no tmux
+# events. A new loop replaces the previous one instead of stacking (loop_stop);
+# tmux kills its run-shell jobs when the server exits, and a pass that finds
+# tmux gone exits on its own.
+LOOP_PIDFILE="$DIR/.loop-$SOCK.pid"
+
+loop_stop() {
+  local p
+  [ -r "$LOOP_PIDFILE" ] || return 0
+  p=$(head -1 "$LOOP_PIDFILE" 2>/dev/null)
+  rm -f "$LOOP_PIDFILE"
+  case ${p:-} in ''|*[!0-9]*) return 0 ;; esac
+  [ "$p" = "$$" ] && return 0
+  if ps -p "$p" -o args= 2>/dev/null | grep -q agent-status; then
+    kill "$p" 2>/dev/null
+    kill -- "-$p" 2>/dev/null      # if the job is a group leader, this takes the sleeping child too
+  fi
+}
+
+loop_cleanup() {                    # only when the pidfile still names us
+  [ "$(cat "$LOOP_PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$LOOP_PIDFILE"
+  exit 0
+}
+
+cmd_loop() {
+  if command -v flock >/dev/null 2>&1; then
+    exec 8>"$LOOP_PIDFILE.lock"
+    flock -w 5 8 || loop_cleanup       # another start is in flight: it replaces the loop
+  fi
+  loop_stop
+  printf '%s\n' "$$" >"$LOOP_PIDFILE"
+  command -v flock >/dev/null 2>&1 && exec 8>&-
+  trap loop_cleanup TERM INT
+  local iv
+  while :; do
+    OPTS_LOADED=0                      # pick up option changes made between passes
+    refresh
+    [ "$TMUX_OK" = 1 ] || loop_cleanup   # server gone: die with it
+    iv=$(opt interval 10)
+    case $iv in ''|*[!0-9]*) iv=10 ;; esac
+    [ "$iv" -ge 1 ] || iv=1
+    sleep "$iv" &
+    wait "$!" || exit 0
+  done
 }
 
 # ------------------------------------------------------------------ banner --
@@ -416,10 +479,11 @@ case ${1:-} in
   clear)   cmd_clear ;;
   seen)    shift; cmd_seen "$@" ;;
   refresh) refresh ;;
+  loop)    cmd_loop ;;
   list)    cmd_list ;;
   pick)    shift; cmd_pick "$@" ;;
   open)    shift; cmd_open "$@" ;;
   menu)    shift; cmd_menu "$@" ;;
   jump)    shift; cmd_jump "$@" ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

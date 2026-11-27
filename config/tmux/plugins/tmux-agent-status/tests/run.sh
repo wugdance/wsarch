@@ -280,6 +280,85 @@ eq "status-right prefixed once" "$(tm show-option -gv status-right | grep -o '@a
 eq "window format marked once" "$(tm show-option -gwv window-status-format | grep -o '?@agent_mark' | wc -l)" "1"
 eq "hook installed once" "$(tm show-hooks -gw | grep -c '^pane-focus-in\[91\]')" "1"
 
+echo "renderer loop: fresh bar and banner with no tmux events"
+LOOPID="$AGENT_STATUS_DIR/.loop-${SOCKNAME}.pid"
+tm set -g @agent-status-interval 1
+TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 0.5
+if [ -r "$LOOPID" ] && kill -0 "$(cat "$LOOPID")" 2>/dev/null; then
+  ok "entry point starts a live loop (pidfile)"
+else
+  bad "entry point starts a live loop (pidfile)" "$(ls "$AGENT_STATUS_DIR" | grep loop || true)"
+fi
+LOOP1=$(cat "$LOOPID")
+tm select-window -t "$(win "$PSH")"
+tm set -g @agent-status-banner on
+as "$P1" clear; as "$P2" clear
+base3=$(msgs)
+FW1="$AGENT_STATUS_DIR/${SOCKNAME}_${P1#%}"
+printf 'working\tclaude\t0\t0\tloop\n' > "$FW1"; rm -f "$FW1.n"
+sleep 2.5
+case "$(summary)" in *[![:space:]]*) bad "nothing to show: loop leaves the bar empty" "$(summary)";; *) ok "nothing to show: loop leaves the bar empty";; esac
+printf 'waiting\tclaude\t0\t0\tloop banner\n' > "$FW1"
+sleep 2.5
+case "$(summary)" in *"⚠1"*) ok "bar updates within one interval, no tmux event";; *) bad "bar updates within one interval, no tmux event" "$(summary)";; esac
+eq "banner fires from the loop pass" "$(( $(msgs) - base3 ))" "1"
+as "$P1" clear
+
+echo "single instance across re-source"
+tm set -g @agent-status-interval 10
+TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 0.5
+LOOP2=$(cat "$LOOPID" 2>/dev/null)
+if [ -n "$LOOP2" ] && [ "$LOOP2" != "$LOOP1" ]; then ok "re-sourcing replaces the loop"; else bad "re-sourcing replaces the loop" "$LOOP1 -> $LOOP2"; fi
+kill -0 "$LOOP1" 2>/dev/null && bad "old loop is gone" "pid $LOOP1 still alive" || ok "old loop is gone"
+eq "exactly one loop process" "$(pgrep -fc "$BIN.{0,2}loop")" "1"
+
+echo "interval option and default cadence"
+tm set -gu @agent-status-interval
+tm set -gu @agent-status-banner
+printf 'waiting\tclaude\t0\t0\tdefault\n' > "$FW1"
+sleep 4
+case "$(summary)" in *"⚠"*) bad "cadence is the default now, not the leftover 1s" "$(summary)";; *) ok "cadence is the default now, not the leftover 1s";; esac
+sleep 8
+case "$(summary)" in *"⚠1"*) ok "default interval (10s) shows fresh state";; *) bad "default interval (10s) shows fresh state" "$(summary)";; esac
+
+echo "unchanged pass touches no tmux state"
+kill "$(cat "$LOOPID")" 2>/dev/null
+sleep 0.2; rm -f "$LOOPID" "$FW1" "$FW1.n"
+SHIM="$T/shim"; mkdir -p "$SHIM"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"%s"\nexec %q "$@"\n' "$T/tmux.log" "$(command -v tmux)" > "$SHIM/tmux"
+chmod +x "$SHIM/tmux"
+as "$P1" clear
+PATH="$SHIM:$PATH" as "$P1" refresh
+: > "$T/tmux.log"
+PATH="$SHIM:$PATH" as "$P1" refresh
+eq "unchanged pass: no tmux writes, no redraw" "$(grep -Ec 'set-option|refresh-client' "$T/tmux.log")" "0"
+printf 'waiting\tclaude\t0\t0\tshim\n' > "$FW1"
+: > "$T/tmux.log"
+PATH="$SHIM:$PATH" as "$P1" refresh
+eq "changed pass: one write batch" "$(grep -c '^set-option' "$T/tmux.log")" "1"
+eq "changed pass: redraws once" "$(grep -c 'refresh-client' "$T/tmux.log")" "1"
+: > "$T/tmux.log"
+printf 'working\tclaude\t0\t0\tshim\n' > "$FW1"
+PATH="$SHIM:$PATH" as "$P1" refresh
+eq "transition to working: redraws and clears the mark" "$(grep -c 'refresh-client' "$T/tmux.log")" "1"
+rm -f "$FW1"
+
+echo "loop dies with the tmux server"
+tm -L "$SOCKNAME-orp" -f /dev/null new-session -d "sleep 60"
+NCT=$(tmux -L "$SOCKNAME-orp" display-message -p '#{socket_path},#{pid},0')
+tmux -L "$SOCKNAME-orp" set -g @agent-status-interval 1
+TMUX=$NCT TMUX_PANE="" "$ROOT/agent-status.tmux"; sleep 0.5
+ORP="$AGENT_STATUS_DIR/.loop-$SOCKNAME-orp.pid"
+if [ -r "$ORP" ]; then
+  ORPPID=$(cat "$ORP")
+  tmux -L "$SOCKNAME-orp" kill-server; sleep 1.5
+  kill -0 "$ORPPID" 2>/dev/null && bad "loop dies with the tmux server" "orphaned pid $ORPPID" || ok "loop dies with the tmux server"
+else
+  bad "loop dies with the tmux server" "no pidfile for the orphan-server loop"
+fi
+tm -L "$SOCKNAME-orp" kill-server 2>/dev/null
+rm -f "$ORP"
+
 echo "opencode adapter contract (node)"
 if node_out=$(node "$ROOT/tests/opencode-adapter.test.mjs" 2>&1); then
   ok "adapter contract pinned"

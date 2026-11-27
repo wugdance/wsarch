@@ -52,4 +52,7 @@ if ! off @agent-status-modify-window-format; then
   done
 fi
 
-tmux run-shell -b "'$BIN' refresh"
+# One background renderer loop keeps bar and banner fresh with no tmux events
+# (a pass every @agent-status-interval seconds, default 10). bin/agent-status
+# replaces the loop from a previous sourcing instead of stacking a second one.
+tmux run-shell -b "'$BIN' loop"
