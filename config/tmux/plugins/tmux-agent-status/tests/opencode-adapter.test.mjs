@@ -55,6 +55,7 @@ const EXPECTED_TYPES = [
   "session.execution.interrupted",
   "permission.asked",
   "permission.replied",
+  "form.created",
 ]
 
 function fakeEventDomain() {
@@ -139,6 +140,15 @@ test("v2 events map to pane-state commands", async () => {
 
   fake.push({ type: "permission.replied", data: { sessionID: "root", requestID: "req", reply: "once" } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
+  fake.push({ type: "form.created", data: { form: { id: "form1", sessionID: "root", title: "Pick a color" } } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: Pick a color --agent opencode")
+
+  fake.push({ type: "form.created", data: { form: { id: "form2", sessionID: "kid", title: "Nested ask" } } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "form.created", data: { form: { id: "form3", sessionID: "root" } } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: --agent opencode")
 
   fake.push({ type: "session.execution.succeeded", data: { sessionID: "root" } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set done --agent opencode")

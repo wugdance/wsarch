@@ -33,6 +33,7 @@ export default {
         "session.execution.interrupted",
         "permission.asked",
         "permission.replied",
+        "form.created",
       ],
       signal: controller.signal,
     })
@@ -40,13 +41,15 @@ export default {
       try {
         for await (const event of events) {
           const d = event.data ?? {}
+          const form = d.form ?? {}
           if (event.type === "session.created") {
             if (d.parentID) children.add(d.sessionID)
-          } else if (children.has(d.sessionID)) continue
+          } else if (children.has(form.sessionID ?? d.sessionID)) continue
           else if (event.type === "session.execution.started") run("set", "working")
           else if (done.has(event.type)) run("set", "done")
           else if (event.type === "permission.asked") run("set", "waiting", "--msg", `permission: ${d.action ?? ""}`)
           else if (event.type === "permission.replied") run("set", "working")
+          else if (event.type === "form.created") run("set", "waiting", "--msg", form.title ? `question: ${form.title}` : "question:")
         }
       } catch {}
     })()
