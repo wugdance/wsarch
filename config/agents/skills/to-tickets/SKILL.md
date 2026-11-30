@@ -42,7 +42,9 @@ Break the work into **tracer bullet** tickets.
   at authoring time: one proof per ticket (the acceptance criteria are
   demonstrable by a single mechanism), and the implementer's pre-code reading
   list spans no more than the spec plus one prior ticket's deliverable.
-  Split otherwise.
+  Split otherwise. Once a slice passes the test, stop splitting: the test is
+  a ceiling, not a target. Each ticket beyond it buys another context costs —
+  splitting past the test spends the headroom it claims to protect.
 - Any prefactoring should be done first
 
 </vertical-slice-rules>
@@ -101,7 +103,9 @@ ticket per file, never a single combined file.
 Work the **frontier**: any ticket whose blockers are all done. For a purely
 linear chain that means top to bottom.
 
-Do NOT close or modify any parent ticket.
+**Status** is `ready-for-agent` or `done`. The implement agent sets `done`
+when the acceptance criteria hold — that is what clears a blocker, and the
+only thing that does.
 
 <ticket-template>
 

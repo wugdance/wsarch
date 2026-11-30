@@ -17,4 +17,8 @@ suite once at the end.
 
 Once done, call the Skill tool with "code-review" to review the work.
 
+When the work passes review, update its ticket file: tick the acceptance
+criteria that now hold and set **Status** to `done`. The next ticket's
+blockers read from that.
+
 Commit your work to the current branch.

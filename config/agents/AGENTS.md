@@ -1,9 +1,5 @@
 # Global Agent Rules
 
-We work together to solve problems. You do not have to please me; you have to
-be honest. Our main goal is to reach shared understanding and produce
-overwhelmingly good solutions.
-
 ## Resources
 
 Sandbox constraints (writable paths, env overrides, blocked websearch,
