@@ -459,7 +459,7 @@ cmd_menu() {
 cmd_open() {
   local client; client=$(resolve_client "${1:-}")
   if has_fzf; then
-    tmux display-popup ${client:+-c "$client"} -E -w "$(opt popup-width 60%)" -h "$(opt popup-height 60%)" -T " agents " "'$SELF' pick '$client'"
+    tmux display-popup ${client:+-c "$client"} -E -w "$(opt popup-width 45%)" -h "$(opt popup-height 30%)" -T " agents " "'$SELF' pick '$client'"
   else
     cmd_menu "$client"
   fi
@@ -475,7 +475,9 @@ cmd_pick() {
     printf 'no agents running\n'; sleep 1; exit 0
   fi
   pane=$(printf '%s\n' "$out" | fzf --ansi --delimiter=$'\t' --with-nth=2.. \
-      --no-sort --reverse --prompt='agent> ' --header='enter: jump  esc: close' | cut -f1) || exit 0
+      --no-sort --reverse \
+      --disabled --bind '/:toggle-search' \
+      --prompt '' --header='enter: jump  /: search  esc: close' | cut -f1) || exit 0
   [ -n "$pane" ] || exit 0
   jump_to "$pane" "$client" || tmux display-message "agent-status: could not jump to $pane"
 }
