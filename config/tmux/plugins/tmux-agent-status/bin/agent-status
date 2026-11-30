@@ -179,7 +179,7 @@ refresh() {
   [ "$TMUX_OK" = 1 ] || return 0
   if command -v flock >/dev/null 2>&1; then exec 9>"$DIR/.lock"; flock -w 3 9 || true; fi
   _scan_live
-  local waiting=0 done_=0 line pane st win since agent msg
+  local waiting=0 done_=0 working=0 line pane st win since agent msg
   declare -A mark
   for line in "${RECS[@]}"; do
     IFS=$'\t' read -r _ since pane st agent msg <<<"$line"
@@ -187,16 +187,18 @@ refresh() {
     case $st in
       waiting) waiting=$((waiting + 1)); mark[$win]=w; render_banner "$pane" "$agent" "$since" "$msg" ;;
       done)    done_=$((done_ + 1)); [ "${mark[$win]:-}" = w ] || mark[$win]=d ;;
+      working) working=$((working + 1)) ;;
     esac
   done
 
-  local iw idn cw cd
-  iw=$(opt icon-waiting '⚠'); idn=$(opt icon-done '✓')
-  cw=$(opt color-waiting yellow); cd=$(opt color-done green)
+  local iw idn ick cw cd ck
+  iw=$(opt icon-waiting '⚠'); idn=$(opt icon-done '✓'); ick=$(opt icon-working '●')
+  cw=$(opt color-waiting yellow); cd=$(opt color-done green); ck=$(opt color-working cyan)
 
   local sum=""
   [ "$waiting" -gt 0 ] && sum+="#[fg=$cw,bold]$iw$waiting#[default] "
   [ "$done_" -gt 0 ]   && sum+="#[fg=$cd]$idn$done_#[default] "
+  [ "$working" -gt 0 ] && sum+="#[fg=$ck]$ick$working#[default] "
 
   # The background loop reruns this pass every few seconds: touch tmux only
   # for values that actually changed.
@@ -433,7 +435,7 @@ cmd_menu() {
 cmd_open() {
   local client; client=$(resolve_client "${1:-}")
   if has_fzf; then
-    tmux display-popup ${client:+-c "$client"} -E -w 80% -h 70% -T " agents " "'$SELF' pick '$client'"
+    tmux display-popup ${client:+-c "$client"} -E -w "$(opt popup-width 60%)" -h "$(opt popup-height 60%)" -T " agents " "'$SELF' pick '$client'"
   else
     cmd_menu "$client"
   fi

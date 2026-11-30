@@ -41,7 +41,7 @@ out=$(env -u TMUX "$BIN" set waiting 2>&1); eq "silent no-op" "$out" ""
 
 echo "state + bar summary"
 as "$P1" set working --agent claude
-eq "working shows nothing in bar" "$(summary)" ""
+case "$(summary)" in *"●1"*) ok "working shows ●1";; *) bad "working shows ●1" "$(summary)";; esac
 as "$P1" set waiting --agent claude --msg "run rm?"
 case "$(summary)" in *"⚠1"*) ok "waiting shows ⚠1";; *) bad "waiting shows ⚠1" "$(summary)";; esac
 case "$(mark "$(win "$P1")")" in *"⚠"*) ok "window marked ⚠";; *) bad "window marked" "$(mark "$(win "$P1")")";; esac
@@ -297,7 +297,7 @@ base3=$(msgs)
 FW1="$AGENT_STATUS_DIR/${SOCKNAME}_${P1#%}"
 printf 'working\tclaude\t0\t0\tloop\n' > "$FW1"; rm -f "$FW1.n"
 sleep 2.5
-case "$(summary)" in *[![:space:]]*) bad "nothing to show: loop leaves the bar empty" "$(summary)";; *) ok "nothing to show: loop leaves the bar empty";; esac
+case "$(summary)" in *"●1"*) ok "loop shows working in the bar";; *) bad "loop shows working in the bar" "$(summary)";; esac
 printf 'waiting\tclaude\t0\t0\tloop banner\n' > "$FW1"
 sleep 2.5
 case "$(summary)" in *"⚠1"*) ok "bar updates within one interval, no tmux event";; *) bad "bar updates within one interval, no tmux event" "$(summary)";; esac

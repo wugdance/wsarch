@@ -28,15 +28,15 @@ Three states, and only two of them ever show up. Working is deliberately invisib
 
 | state | meaning | bar / window marker | banner (optional) |
 |---|---|---|---|
-| working | agent busy | nothing | never |
+| working | agent busy | `●N` / nothing (window marker) | never |
 | waiting | blocked on a permission or a question | `⚠N` / `⚠` | yes, unless you're already looking at it |
 | done | finished, you haven't looked yet | `✓N` / `✓` | never |
 
 ### 1. Silent until something needs you
 
-The bar at three moments: five agents working (nothing shown), `codex` finishing (a quiet `✓`), and
-`claude` blocking on a permission prompt in another session (`⚠`). The `✓` clears the moment you
-focus that pane, with nothing to dismiss.
+The bar at three moments: five agents working (a quiet `●5`), `codex` finishing (`●4 ✓1`), and
+`claude` blocking on a permission prompt in another session (`⚠` joins the counts). The `✓` clears
+the moment you focus that pane, with nothing to dismiss.
 
 ![The three bar states](docs/img/states.png)
 
@@ -209,8 +209,9 @@ notification daemon.
 | `banner-ms` | `5000` | how long the banner stays |
 | `debounce` | `10` | min seconds between banners per pane |
 | `interval` | `10` | seconds between background render passes (re-sourcing replaces the running loop) |
-| `icon-waiting` / `icon-done` | `⚠` / `✓` | bar and window markers |
-| `color-waiting` / `color-done` | `yellow` / `green` | |
+| `icon-waiting` / `icon-done` / `icon-working` | `⚠` / `✓` / `●` | bar and window markers |
+| `color-waiting` / `color-done` / `color-working` | `yellow` / `green` / `cyan` | |
+| `popup-width` / `popup-height` | `60%` / `60%` | size of the fzf popup |
 | `modify-status` / `modify-window-format` | `on` | let the plugin edit `status-right` / window formats |
 
 ## How it works
