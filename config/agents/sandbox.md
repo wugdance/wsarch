@@ -14,23 +14,21 @@ The file tools and the shell disagree; verify which one you are using:
 - **The shell** allowlist: the repo working tree, `/tmp`, `/dev/shm`,
   `~/.config`, `~/.ssh`, `~/.o3-cli/o3_plugin_agent` (its `opencode-v2` subtree
   is read-only). Everything else under `$HOME` fails with "Read-only file
-  system", including other repos, and the buf cache (see the env override below
-  for pre-commit).
+  system", including other repos and the buf cache (see Blocked commands).
 - Inside the repo, platform-injected files are read-only overlays: `.env`,
   `secrets/`, `.gitconfig`, `.bashrc`, `opencode.json*`, `.git/config`,
   `.git/hooks`, and friends.
-
-## Required env overrides
-
-For git pre-commit framework: `PRE_COMMIT_HOME=$PWD/.uv-cache/pre-commit` — the
-pre-commit store defaults into the read-only XDG cache, so `git commit` fails
-with error until the override is set.
 
 ## Blocked commands
 
 - `nuke generate` fails in the sandbox: its buf cache writes under the
   read-only `$HOME` and its own recovery advice (reinstall mimir-cli) does not
   fix it.
+- AF_UNIX `socket()` is blocked with EPERM for every process (verified with
+  python, perl and node, 2026-11-30), so tmux cannot start: any test suite
+  driving a private tmux server (e.g. tmux-agent-status `tests/run.sh`) fails
+  at `tmux new-session -d` with "error connecting ... (Operation not
+  permitted)". The suite must be run outside the sandbox.
 
 ## Identity, secrets, tests
 

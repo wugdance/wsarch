@@ -38,6 +38,10 @@ export PATH="$PATH:${GOPATH:-$HOME/go}/bin"
 
 export OPENCODE_DISABLE_DEFAULT_PLUGINS=true
 
+# Agent sandboxes mount ~/.cache read-only, so pre-commit cannot use its
+# default store there. Redirect it once, here, for every o3/opencode launch.
+export PRE_COMMIT_HOME="$HOME/.config/pre-commit"
+
 export NODE_EXTRA_CA_CERTS="/etc/ssl/certs/ca-certificates.crt"
 
 PROMPT_COMMAND="__history_success_only${PROMPT_COMMAND:+;$PROMPT_COMMAND}"

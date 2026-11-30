@@ -57,9 +57,6 @@ return {
                     "79",
                 },
             },
-            -- ruff_format = {
-            --     append_args = { "--line-length", "79" },
-            -- },
             mdformat = {
                 append_args = { "--wrap", "79", "--number" },
             },

@@ -5,3 +5,5 @@ config/pi/models.json
 config/pi/sessions/*
 *.log
 .scratch/
+
+tmp.md
