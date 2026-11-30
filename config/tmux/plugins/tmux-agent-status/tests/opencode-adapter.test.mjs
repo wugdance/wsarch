@@ -47,7 +47,15 @@ async function expectNoInvocation(count) {
   assert.deepEqual(readRecord().slice(count), [], "expected no further invocations")
 }
 
-const EXPECTED_TYPES = ["session.created", "session.status", "permission.asked", "permission.replied"]
+const EXPECTED_TYPES = [
+  "session.created",
+  "session.execution.started",
+  "session.execution.succeeded",
+  "session.execution.failed",
+  "session.execution.interrupted",
+  "permission.asked",
+  "permission.replied",
+]
 
 function fakeEventDomain() {
   let signal = null
@@ -114,16 +122,13 @@ test("v2 events map to pane-state commands", async () => {
   fake.push({ type: "session.created", data: { sessionID: "kid", parentID: "root" } })
   await expectNoInvocation(expected)
 
-  fake.push({ type: "session.status", data: { sessionID: "kid", status: { type: "busy" } } })
+  fake.push({ type: "session.execution.started", data: { sessionID: "kid" } })
   await expectNoInvocation(expected)
 
-  fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "busy" } } })
+  fake.push({ type: "session.execution.started", data: { sessionID: "root" } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
 
-  fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "retry" } } })
-  await expectNoInvocation(expected)
-
-  fake.push({ type: "session.status", data: { sessionID: "kid", status: { type: "idle" } } })
+  fake.push({ type: "session.execution.succeeded", data: { sessionID: "kid" } })
   await expectNoInvocation(expected)
 
   fake.push({ type: "permission.asked", data: { sessionID: "root", action: "bash" } })
@@ -132,14 +137,20 @@ test("v2 events map to pane-state commands", async () => {
   fake.push({ type: "permission.asked", data: { sessionID: "kid", action: "bash" } })
   await expectNoInvocation(expected)
 
-  fake.push({ type: "permission.replied", data: { sessionID: "root" } })
+  fake.push({ type: "permission.replied", data: { sessionID: "root", requestID: "req", reply: "once" } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
 
-  fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "idle" } } })
+  fake.push({ type: "session.execution.succeeded", data: { sessionID: "root" } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set done --agent opencode")
 
+  fake.push({ type: "session.execution.failed", data: { sessionID: "root" } })
+  fake.push({ type: "session.execution.interrupted", data: { sessionID: "root" } })
+  expected += 2
+  assert.deepEqual((await waitForInvocation(expected)).slice(-2),
+    ["set done --agent opencode", "set done --agent opencode"])
+
+  fake.push({ type: "session.retry.scheduled", data: { sessionID: "root" } })
   fake.push({ type: "session.idle", data: { sessionID: "root" } })
-  fake.push({ type: "session.error", data: { sessionID: "root", error: "boom" } })
   await expectNoInvocation(expected)
 
   await cleanup()
@@ -201,7 +212,7 @@ async function spawnViaBareTree(link) {
     const bare = (await import(link ? join(tree, "plugins", "tmux-agent-status.js") : entry)).default
     const fake = fakeEventDomain()
     const cleanup = await bare.setup(fake.ctx)
-    fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "busy" } } })
+    fake.push({ type: "session.execution.started", data: { sessionID: "root" } })
     const start = Date.now()
     for (;;) {
       if (lines().includes("set working --agent opencode")) break
@@ -226,7 +237,7 @@ test("a missing sibling bin never breaks the adapter", async () => {
     const bare = (await import(entry)).default
     const fake = fakeEventDomain()
     const cleanup = await bare.setup(fake.ctx)
-    fake.push({ type: "session.status", data: { sessionID: "root", status: { type: "busy" } } })
+    fake.push({ type: "session.execution.started", data: { sessionID: "root" } })
     await expectNoInvocation(0)
     await cleanup()
   })

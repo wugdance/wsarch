@@ -19,7 +19,15 @@ export default {
     const children = new Set()
     const controller = new AbortController()
     const events = ctx.event.subscribe({
-      types: ["session.created", "session.status", "permission.asked", "permission.replied"],
+      types: [
+        "session.created",
+        "session.execution.started",
+        "session.execution.succeeded",
+        "session.execution.failed",
+        "session.execution.interrupted",
+        "permission.asked",
+        "permission.replied",
+      ],
       signal: controller.signal,
     })
     const loop = (async () => {
@@ -28,15 +36,11 @@ export default {
           const d = event.data ?? {}
           if (event.type === "session.created") {
             if (d.parentID) children.add(d.sessionID)
-          } else if (event.type === "session.status") {
-            if (children.has(d.sessionID)) continue
-            if (d.status?.type === "busy") run("set", "working")
-            else if (d.status?.type === "idle") run("set", "done")
-          } else if (event.type === "permission.asked") {
-            if (!children.has(d.sessionID)) run("set", "waiting", "--msg", `permission: ${d.action ?? ""}`)
-          } else if (event.type === "permission.replied") {
-            if (!children.has(d.sessionID)) run("set", "working")
-          }
+          } else if (children.has(d.sessionID)) continue
+          else if (event.type === "session.execution.started") run("set", "working")
+          else if (event.type.startsWith("session.execution.")) run("set", "done")
+          else if (event.type === "permission.asked") run("set", "waiting", "--msg", `permission: ${d.action ?? ""}`)
+          else if (event.type === "permission.replied") run("set", "working")
         }
       } catch {}
     })()

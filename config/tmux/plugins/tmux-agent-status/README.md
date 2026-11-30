@@ -58,6 +58,9 @@ that haven't reported yet (`○`, found by process name).
 
 Type to filter by agent, session or window. Enter jumps.
 
+The popup is the list and nothing else — there is deliberately no pane-content preview; the list is
+a snapshot taken at open, so reopen it for fresh data.
+
 ![Agent picker filtered to "web"](docs/img/picker-search.png)
 
 ### 4. Land right on the prompt
@@ -132,24 +135,30 @@ Two environment knobs redirect where the installer puts things: `AGENT_STATUS_BI
 `agent-status` binary, and `OPENCODE_PLUGIN_DIR` for the opencode plugins directory — set the
 latter when your opencode config root is not the default `~/.config/opencode/`. Uninstall only
 touches the directory the knob points at when it runs, so uninstall with the same value you
-installed with.
+installed with. The opencode and pi links resolve the adapter's real path before linking, so an
+agent that sees the config through a symlink or an overlay view still reaches the repo's files.
 
 Verified so far: **pi** (live), **Claude Code** (live: a real `claude -p` run goes working → done → cleared;
 the permission `waiting` path is covered by payload-shape tests, not a live prompt), **opencode**
 (live under opencode v2: the adapter loads as a v2 promise plugin and drives working / waiting /
-done; see [The opencode adapter](#the-opencode-adapter)). The **Codex** adapter is written against
+done — verified end-to-end from a sandboxed session, records reaching the state dir the renderer
+reads; the permission `waiting` path is covered by payload-shape tests, not a live prompt; see
+[The opencode adapter](#the-opencode-adapter) and
+[ADR 0003](../../../../docs/adr/0003-opencode-adapter-v2-events.md)). The **Codex** adapter is written against
 its documented events but **not yet run live**: please report what you see.
 
 ### The opencode adapter
 
 The adapter is an opencode **v2 promise plugin**: a dependency-free module whose default export is
-`{ id, setup }`. `setup` subscribes to the event bus (`session.created`, `session.status`,
-`permission.asked`, `permission.replied`) and maps events onto the plugin's states: `busy` →
-working, `idle` → done, a permission ask → waiting with the action as its message, a permission
-reply → back to working. Sub-agent sessions (created with a `parentID`) are ignored, so background
-subagents cannot flip your pane's state. A retrying agent keeps its previous state. The adapter
-spawns the `bin/agent-status` that sits next to its own module, so nothing has to be installed onto
-PATH (sandboxed agents included); set `AGENT_STATUS_BIN` to point somewhere else.
+`{ id, setup }`. `setup` subscribes to the event bus (`session.created`, `session.execution.started`
+/ `succeeded` / `failed` / `interrupted`, `permission.asked`, `permission.replied`) and maps events
+onto the plugin's states: an execution starting → working, one ending → done, a permission ask →
+waiting with the action as its message, a permission reply → back to working
+([ADR 0003](../../../../docs/adr/0003-opencode-adapter-v2-events.md)). Sub-agent sessions (created with a
+`parentID`) are ignored, so background subagents cannot flip your pane's state. A retrying agent
+keeps its previous state. The adapter spawns the `bin/agent-status` that sits next to its own module,
+so nothing has to be installed onto PATH (sandboxed agents included); set `AGENT_STATUS_BIN` to point
+somewhere else.
 
 **How status lands in the right pane:** each opencode TUI spawns its own server process in the pane
 where it was launched, and that server inherits the pane's `TMUX_PANE`. The adapter gates on that
@@ -176,7 +185,8 @@ found too. A bare word in the arguments (`grep pi`) is not matched.
 
 A short message on the status line when a render pass finds an agent **waiting** on a pane you are not
 looking at (not when it finishes). The reporter never touches tmux, so a record written by a sandboxed
-agent still raises the banner on the next render pass. It is the only "notification" the plugin has, and
+agent still raises the banner on the next render pass — within one loop interval, 10 seconds by
+default (`interval`), with no tmux event required. It is the only "notification" the plugin has, and
 it stays inside tmux: nothing is sent to your desktop, so it also works over SSH and on machines with no
 notification daemon.
 
