@@ -199,8 +199,11 @@ eq "empty client falls back too" "$(tm display-message -p -c "$CLIENT" '#{pane_i
 echo "fzf pick: no preview, jump on enter"
 mkdir -p "$T/bin"
 fakefzf() { printf '%s\n' "$1" > "$T/bin/fzf"; chmod +x "$T/bin/fzf"; }
-fakefzf 'printf "%s\n" "$@" > "$FAKE_FZF_ARGS"; head -1'
-PATH="$T/bin:$PATH" FAKE_FZF_ARGS="$T/fzf.args" "$BIN" pick "$CLIENT" >/dev/null 2>&1
+fakefzf 'printf "%s\n" "$@" > "$FAKE_FZF_ARGS"
+m=$(sed -n "s/.*j:transform(\[ -e \"\([^\"]*\)\".*/\1/p" "$FAKE_FZF_ARGS")
+[ -e "$m" ] && printf exists > "$FAKE_FZF_MODE" || printf absent > "$FAKE_FZF_MODE"
+head -1'
+PATH="$T/bin:$PATH" FAKE_FZF_ARGS="$T/fzf.args" FAKE_FZF_MODE="$T/fzf.mode" "$BIN" pick "$CLIENT" >/dev/null 2>&1
 want=$(as "$P1" list | head -1 | cut -f1)
 if [ ! -f "$T/fzf.args" ]; then
   bad "pick runs fzf without preview flags" "the fake fzf was never invoked"
@@ -210,6 +213,7 @@ else
   ok "pick runs fzf without preview flags"
 fi
 eq "enter jumps to the selected pane" "$(tm display-message -p -c "$CLIENT" '#{pane_id}')" "$want"
+eq "popup opens in scroll mode (search-mode file absent at fzf start)" "$(cat "$T/fzf.mode")" "absent"
 # Search is an explicit mode, not query-emptiness: {q} inside transform(...) is
 # substituted shell-quoted (an empty query becomes two literal quotes) and
 # FZF_QUERY-based switching leaves j/k untypable until some other key fills the

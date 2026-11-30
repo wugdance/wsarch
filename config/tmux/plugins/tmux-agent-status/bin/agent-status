@@ -476,6 +476,7 @@ cmd_pick() {
   fi
   modef=$(mktemp) || exit 0
   trap "rm -f '$modef'" EXIT
+  rm -f "$modef"
   pane=$(printf '%s\n' "$out" | fzf --ansi --delimiter=$'\t' --with-nth=2.. \
       --no-sort --reverse \
       --bind "j:transform([ -e \"$modef\" ] && echo put\\(j\\) || echo down),k:transform([ -e \"$modef\" ] && echo put\\(k\\) || echo up),/:transform([ -e \"$modef\" ] && echo put\\(/\\) || touch \"$modef\"),esc:transform(if [ -e \"$modef\" ]; then rm -f \"$modef\"; echo clear-query; else echo abort; fi)" \
