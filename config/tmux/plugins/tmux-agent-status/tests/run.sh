@@ -325,10 +325,11 @@ case "$(summary)" in *"⚠"*) bad "interval option sets the cadence (30s: quiet 
 kill "$LOOP30" 2>/dev/null; wait "$LOOP30" 2>/dev/null
 
 as "$P1" clear                       # fresh phase: default cadence, empty bar
+tm set -gu @agent-status-interval    # the 30s check above left the option set
 "$BIN" loop & LOOPD=$!
 sleep 1.5                            # first pass done, sleeping the default 10s
 printf 'waiting\tclaude\t0\t0\tdefault\n' > "$FW1"
-sleep 12
+sleep 13
 case "$(summary)" in *"⚠1"*) ok "default interval (10s) shows fresh state";; *) bad "default interval (10s) shows fresh state" "$(summary)";; esac
 
 echo "unchanged pass touches no tmux state"
