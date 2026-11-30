@@ -157,14 +157,14 @@ _scan_live() {
     KNOWN[$pane]=1
   done
   # Agents that never reported (started before the adapter, or no adapter) still
-  # show up in the list, found by process name.
+  # show up as idle, found by process name.
   local name
   for pane in "${!P_WIN[@]}"; do
     [ -n "${KNOWN[$pane]:-}" ] && continue
     name=""
     case " $AGENT_NAMES " in *" ${P_CMD[$pane]} "*) name=${P_CMD[$pane]} ;; esac
     if [ -z "$name" ] && [ "$PS_OK" = 1 ]; then tree_scan "${P_PID[$pane]}"; name=$TREE_NAME; fi
-    [ -n "$name" ] && RECS+=("3"$'\t'"0"$'\t'"$pane"$'\t'"running"$'\t'"$name"$'\t'"")
+    [ -n "$name" ] && RECS+=("3"$'\t'"0"$'\t'"$pane"$'\t'"idle"$'\t'"$name"$'\t'"")
   done
 }
 
@@ -179,7 +179,7 @@ refresh() {
   [ "$TMUX_OK" = 1 ] || return 0
   if command -v flock >/dev/null 2>&1; then exec 9>"$DIR/.lock"; flock -w 3 9 || true; fi
   _scan_live
-  local waiting=0 done_=0 working=0 line pane st win since agent msg
+  local waiting=0 done_=0 working=0 idle=0 line pane st win since agent msg
   declare -A mark
   for line in "${RECS[@]}"; do
     IFS=$'\t' read -r _ since pane st agent msg <<<"$line"
@@ -188,17 +188,19 @@ refresh() {
       waiting) waiting=$((waiting + 1)); mark[$win]=w; render_banner "$pane" "$agent" "$since" "$msg" ;;
       done)    done_=$((done_ + 1)); [ "${mark[$win]:-}" = w ] || mark[$win]=d ;;
       working) working=$((working + 1)) ;;
+      idle)    idle=$((idle + 1)) ;;
     esac
   done
 
-  local iw idn ick cw cd ck
-  iw=$(opt icon-waiting '⚠'); idn=$(opt icon-done '✓'); ick=$(opt icon-working '●')
-  cw=$(opt color-waiting yellow); cd=$(opt color-done green); ck=$(opt color-working cyan)
+  local iw idn ick ii cw cd ck ci
+  iw=$(opt icon-waiting '⚠'); idn=$(opt icon-done '✓'); ick=$(opt icon-working '●'); ii=$(opt icon-idle '○')
+  cw=$(opt color-waiting yellow); cd=$(opt color-done green); ck=$(opt color-working cyan); ci=$(opt color-idle default)
 
   local body=""
-  [ "$waiting" -gt 0 ] && body+="#[fg=$cw,bold]$iw$waiting#[default] "
-  [ "$done_" -gt 0 ]   && body+="#[fg=$cd]$idn$done_#[default] "
-  [ "$working" -gt 0 ] && body+="#[fg=$ck]$ick$working#[default] "
+  [ "$waiting" -gt 0 ] && body+="#[fg=$cw,bold]$iw $waiting#[default] "
+  [ "$done_" -gt 0 ]   && body+="#[fg=$cd]$idn $done_#[default] "
+  [ "$working" -gt 0 ] && body+="#[fg=$ck]$ick $working#[default] "
+  [ "$idle" -gt 0 ]    && body+="#[fg=$ci,dim]$ii $idle#[default] "
   local sum=""
   [ -n "$body" ] && sum="agents: ${body% }| "
 

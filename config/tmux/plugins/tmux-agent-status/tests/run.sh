@@ -41,13 +41,13 @@ out=$(env -u TMUX "$BIN" set waiting 2>&1); eq "silent no-op" "$out" ""
 
 echo "state + bar summary"
 as "$P1" set working --agent claude
-case "$(summary)" in "agents: "*"●1"*"|") ok "working shows titled ●1 section";; *) bad "working shows titled ●1 section" "$(summary)";; esac
+case "$(summary)" in "agents: "*"● 1"*"|") ok "working shows titled ● 1 section";; *) bad "working shows titled ● 1 section" "$(summary)";; esac
 as "$P1" set waiting --agent claude --msg "run rm?"
-case "$(summary)" in *"⚠1"*) ok "waiting shows ⚠1";; *) bad "waiting shows ⚠1" "$(summary)";; esac
+case "$(summary)" in *"⚠ 1"*) ok "waiting shows ⚠ 1";; *) bad "waiting shows ⚠ 1" "$(summary)";; esac
 case "$(mark "$(win "$P1")")" in *"⚠"*) ok "window marked ⚠";; *) bad "window marked" "$(mark "$(win "$P1")")";; esac
 as "$P2" set working --agent pi
 as "$P2" set "done" --agent pi
-s=$(summary); case "$s" in *"⚠1"*"✓1"*) ok "waiting then done ordering";; *) bad "summary both" "$s";; esac
+s=$(summary); case "$s" in *"⚠ 1"*"✓ 1"*) ok "waiting then done ordering";; *) bad "summary both" "$s";; esac
 
 echo "default state dir"
 DEFDIR="/tmp/agent-status-$UID"
@@ -76,7 +76,7 @@ first=$(as "$P1" list | head -1 | cut -f1); eq "waiting listed first" "$first" "
 eq "two reported agents listed" "$(as "$P1" list | grep -vc '○')" "2"
 eq "unreported agent pane discovered by name" "$(as "$P1" list | grep -c '○')" "1"
 eq "discovered pane is the third one" "$(as "$P1" list | grep '○' | cut -f1)" "$P3"
-eq "discovered agents never hit the bar" "$(summary | grep -c '○')" "0"
+case "$(summary)" in *"○ 1"*) ok "discovered agent shows ○ 1 in the bar";; *) bad "discovered agent shows ○ 1 in the bar" "$(summary)";; esac
 
 echo "transition back to working clears"
 as "$P1" set working
@@ -85,9 +85,9 @@ case "$(summary)" in *"⚠"*) bad "no ⚠ left" "$(summary)";; *) ok "no ⚠ lef
 
 echo "seen clears done only when focused"
 FOC=0 as "$P2" seen "$P2"
-case "$(summary)" in *"✓1"*) ok "unfocused seen keeps ✓";; *) bad "unfocused seen keeps ✓" "$(summary)";; esac
+case "$(summary)" in *"✓ 1"*) ok "unfocused seen keeps ✓";; *) bad "unfocused seen keeps ✓" "$(summary)";; esac
 FOC=1 as "$P2" seen "$P2"
-eq "focused seen clears ✓" "$(summary)" ""
+case "$(summary)" in *"✓"*) bad "focused seen clears ✓" "$(summary)";; *) ok "focused seen clears ✓";; esac
 
 echo "done while watching leaves no record"
 FOC=1 as "$P3" set working --agent codex
@@ -297,10 +297,10 @@ base3=$(msgs)
 FW1="$AGENT_STATUS_DIR/${SOCKNAME}_${P1#%}"
 printf 'working\tclaude\t0\t0\tloop\n' > "$FW1"; rm -f "$FW1.n"
 sleep 2.5
-case "$(summary)" in *"●1"*) ok "loop shows working in the bar";; *) bad "loop shows working in the bar" "$(summary)";; esac
+case "$(summary)" in *"● 1"*) ok "loop shows working in the bar";; *) bad "loop shows working in the bar" "$(summary)";; esac
 printf 'waiting\tclaude\t0\t0\tloop banner\n' > "$FW1"
 sleep 2.5
-case "$(summary)" in *"⚠1"*) ok "bar updates within one interval, no tmux event";; *) bad "bar updates within one interval, no tmux event" "$(summary)";; esac
+case "$(summary)" in *"⚠ 1"*) ok "bar updates within one interval, no tmux event";; *) bad "bar updates within one interval, no tmux event" "$(summary)";; esac
 eq "banner fires from the loop pass" "$(( $(msgs) - base3 ))" "1"
 as "$P1" clear
 
@@ -330,7 +330,7 @@ tm set -gu @agent-status-interval    # the 30s check above left the option set
 sleep 1.5                            # first pass done, sleeping the default 10s
 printf 'waiting\tclaude\t0\t0\tdefault\n' > "$FW1"
 sleep 13
-case "$(summary)" in *"⚠1"*) ok "default interval (10s) shows fresh state";; *) bad "default interval (10s) shows fresh state" "$(summary)";; esac
+case "$(summary)" in *"⚠ 1"*) ok "default interval (10s) shows fresh state";; *) bad "default interval (10s) shows fresh state" "$(summary)";; esac
 
 echo "unchanged pass touches no tmux state"
 kill "$(cat "$LOOPID")" 2>/dev/null
