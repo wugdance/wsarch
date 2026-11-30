@@ -240,29 +240,36 @@ rm -rf "$T/bin"
 echo "popup geometry: 35% default, override wins"
 mkdir -p "$T/bin"
 popup_width() { # pct label
-  rm -f "$T/geom"
+  rm -f "$T/geom" "$T/geom.ran"
   PATH="$T/bin:$PATH" "$BIN" open "$CLIENT" >/dev/null 2>&1
-  if [ -s "$T/geom" ]; then
+  if [ ! -s "$T/geom.ran" ]; then
+    bad "$2" "the fake fzf never ran inside the popup (PATH did not reach it)"
+  elif [ ! -s "$T/geom" ]; then
+    bad "$2" "the fake fzf ran but could not read the popup geometry"
+  else
     local ww pw
     read -r ww pw <"$T/geom"
     eq "$2" "$((pw + 2))" "$((ww * $1 / 100))"
-  else
-    bad "$2" "the fake fzf never ran inside the popup"
   fi
 }
 # The fake fzf runs inside the popup pane: pane_width is the popup minus its two
 # border cells, and #{popup_width} itself is only defined while tmux positions a
-# popup being created, never inside one. The popup pane gets the server's
-# environment, so the session PATH must carry $T/bin, not the client's.
-fakefzf "tmux display-message -p -t \"\$TMUX_PANE\" '#{window_width} #{pane_width}' > $T/geom; head -1"
-OLDPATH=$(tm show-environment -t main -gv PATH)
+# popup being created, never inside one. Popups get the server's global
+# environment, not the session's, so the fake-fzf dir goes on the global PATH
+# for the duration; both are saved and restored. show-environment has no -v
+# flag: capture with `show-environment [-g|-t main] PATH` and strip the prefix.
+fakefzf "printf ran > $T/geom.ran; tmux display-message -p -t \"\${TMUX_PANE:-}\" '#{window_width} #{pane_width}' > $T/geom 2>/dev/null || tmux display-message -p '#{window_width} #{pane_width}' > $T/geom; head -1"
+OLDPATH=$(tm show-environment -g PATH 2>/dev/null | cut -d= -f2-)
+OLDSPATH=$(tm show-environment -t main PATH 2>/dev/null | cut -d= -f2-)
+tm set-environment -g PATH "$T/bin:$PATH"
 tm set-environment -t main PATH "$T/bin:$PATH"
 popup_width 35 "popup defaults to 35% of the width"
 tm set -g @agent-status-popup-width 50%
 popup_width 50 "popup-width override wins"
 tm set -gu @agent-status-popup-width
-tm set-environment -t main PATH "$OLDPATH"
-rm -rf "$T/bin" "$T/geom"
+if [ -n "$OLDPATH" ]; then tm set-environment -g PATH "$OLDPATH"; else tm set-environment -gu PATH; fi
+if [ -n "$OLDSPATH" ]; then tm set-environment -t main PATH "$OLDSPATH"; else tm set-environment -tu main PATH; fi
+rm -rf "$T/bin" "$T/geom" "$T/geom.ran"
 
 echo "fzf-less menu + key entry point"
 as "$P1" clear; as "$P1" set working --agent claude; as "$P1" set waiting --agent claude --msg 'ok #(x)'
