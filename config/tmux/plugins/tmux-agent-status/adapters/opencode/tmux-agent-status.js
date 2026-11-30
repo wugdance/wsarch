@@ -23,6 +23,7 @@ export default {
   id: "tmux-agent-status",
   setup: async (ctx) => {
     const children = new Set()
+    const rootForms = new Set()
     const controller = new AbortController()
     const events = ctx.event.subscribe({
       types: [
@@ -34,6 +35,8 @@ export default {
         "permission.asked",
         "permission.replied",
         "form.created",
+        "form.replied",
+        "form.cancelled",
       ],
       signal: controller.signal,
     })
@@ -49,7 +52,12 @@ export default {
           else if (done.has(event.type)) run("set", "done")
           else if (event.type === "permission.asked") run("set", "waiting", "--msg", `permission: ${d.action ?? ""}`)
           else if (event.type === "permission.replied") run("set", "working")
-          else if (event.type === "form.created") run("set", "waiting", "--msg", form.title ? `question: ${form.title}` : "question:")
+          else if (event.type === "form.created") {
+            if (form.id) rootForms.add(form.id)
+            run("set", "waiting", "--msg", form.title ? `question: ${form.title}` : "question:")
+          } else if (event.type === "form.replied" || event.type === "form.cancelled") {
+            if (d.id && rootForms.delete(d.id)) run("set", "working")
+          }
         }
       } catch {}
     })()

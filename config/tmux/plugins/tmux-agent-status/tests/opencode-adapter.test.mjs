@@ -56,6 +56,8 @@ const EXPECTED_TYPES = [
   "permission.asked",
   "permission.replied",
   "form.created",
+  "form.replied",
+  "form.cancelled",
 ]
 
 function fakeEventDomain() {
@@ -150,6 +152,13 @@ test("v2 events map to pane-state commands", async () => {
   fake.push({ type: "form.created", data: { form: { id: "form3", sessionID: "root" } } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: --agent opencode")
 
+  fake.push({ type: "form.replied", data: { id: "form-unknown", sessionID: "root", answer: {} } })
+  fake.push({ type: "form.cancelled", data: { id: "form2", sessionID: "kid" } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "form.replied", data: { id: "form1", sessionID: "root", answer: {} } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
   fake.push({ type: "session.execution.succeeded", data: { sessionID: "root" } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set done --agent opencode")
 
@@ -161,6 +170,80 @@ test("v2 events map to pane-state commands", async () => {
 
   fake.push({ type: "session.retry.scheduled", data: { sessionID: "root" } })
   fake.push({ type: "session.idle", data: { sessionID: "root" } })
+  await expectNoInvocation(expected)
+
+  await cleanup()
+})
+
+test("a settle for an id never created in a root session is ignored", async () => {
+  const { fake, cleanup } = await startAdapter()
+  let expected = 0
+
+  fake.push({ type: "session.created", data: { sessionID: "root" } })
+  fake.push({ type: "session.created", data: { sessionID: "kid", parentID: "root" } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "form.created", data: { form: { id: "frm_kid", sessionID: "kid", title: "Nested ask" } } })
+  await expectNoInvocation(expected)
+
+  fake.push({ type: "form.replied", data: { id: "frm_kid", sessionID: "kid", answer: {} } })
+  fake.push({ type: "form.cancelled", data: { id: "frm_never", sessionID: "root" } })
+  await expectNoInvocation(expected)
+
+  await cleanup()
+})
+
+test("a question raised and settled in sequence tracks waiting and working", async () => {
+  const { fake, cleanup } = await startAdapter()
+  let expected = 0
+
+  fake.push({ type: "form.created", data: { form: { id: "frm_a", sessionID: "root", title: "First" } } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: First --agent opencode")
+
+  fake.push({ type: "form.replied", data: { id: "frm_a", sessionID: "root", answer: {} } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
+  fake.push({ type: "form.created", data: { form: { id: "frm_b", sessionID: "root", title: "Second" } } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: Second --agent opencode")
+
+  fake.push({ type: "form.cancelled", data: { id: "frm_b", sessionID: "root" } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
+  await cleanup()
+})
+
+test("the first settle flips to working even while another question is pending", async () => {
+  const { fake, cleanup } = await startAdapter()
+  let expected = 0
+
+  fake.push({ type: "form.created", data: { form: { id: "frm_a", sessionID: "root", title: "A" } } })
+  fake.push({ type: "form.created", data: { form: { id: "frm_b", sessionID: "root", title: "B" } } })
+  expected += 2
+  assert.deepEqual((await waitForInvocation(expected)).slice(-2), [
+    "set waiting --msg question: A --agent opencode",
+    "set waiting --msg question: B --agent opencode",
+  ])
+
+  fake.push({ type: "form.replied", data: { id: "frm_a", sessionID: "root", answer: {} } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
+  fake.push({ type: "form.cancelled", data: { id: "frm_b", sessionID: "root" } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
+  await cleanup()
+})
+
+test("a settle for an already-settled form is ignored", async () => {
+  const { fake, cleanup } = await startAdapter()
+  let expected = 0
+
+  fake.push({ type: "form.created", data: { form: { id: "frm_a", sessionID: "root", title: "A" } } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: A --agent opencode")
+
+  fake.push({ type: "form.replied", data: { id: "frm_a", sessionID: "root", answer: {} } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
+  fake.push({ type: "form.cancelled", data: { id: "frm_a", sessionID: "root" } })
   await expectNoInvocation(expected)
 
   await cleanup()
