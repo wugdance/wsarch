@@ -228,6 +228,33 @@ eq "fzf abort (esc): silent, exit 0" "$rc:$out" "0:"
 eq "fzf abort (esc): no jump" "$(tm display-message -p -c "$CLIENT" '#{pane_id}')" "$before"
 rm -rf "$T/bin"
 
+echo "popup geometry: 35% default, override wins"
+mkdir -p "$T/bin"
+popup_width() { # pct label
+  rm -f "$T/geom"
+  PATH="$T/bin:$PATH" "$BIN" open "$CLIENT" >/dev/null 2>&1
+  if [ -s "$T/geom" ]; then
+    local ww pw
+    read -r ww pw <"$T/geom"
+    eq "$2" "$((pw + 2))" "$((ww * $1 / 100))"
+  else
+    bad "$2" "the fake fzf never ran inside the popup"
+  fi
+}
+# The fake fzf runs inside the popup pane: pane_width is the popup minus its two
+# border cells, and #{popup_width} itself is only defined while tmux positions a
+# popup being created, never inside one. The popup pane gets the server's
+# environment, so the session PATH must carry $T/bin, not the client's.
+fakefzf "tmux display-message -p -t \"\$TMUX_PANE\" '#{window_width} #{pane_width}' > $T/geom; head -1"
+OLDPATH=$(tm show-environment -t main -gv PATH)
+tm set-environment -t main PATH "$T/bin:$PATH"
+popup_width 35 "popup defaults to 35% of the width"
+tm set -g @agent-status-popup-width 50%
+popup_width 50 "popup-width override wins"
+tm set -gu @agent-status-popup-width
+tm set-environment -t main PATH "$OLDPATH"
+rm -rf "$T/bin" "$T/geom"
+
 echo "fzf-less menu + key entry point"
 as "$P1" clear; as "$P1" set working --agent claude; as "$P1" set waiting --agent claude --msg 'ok #(x)'
 # A valid menu either blocks until dismissed (rc 124, tmux < 3.4) or returns 0

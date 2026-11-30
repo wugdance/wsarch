@@ -459,7 +459,7 @@ cmd_menu() {
 cmd_open() {
   local client; client=$(resolve_client "${1:-}")
   if has_fzf; then
-    tmux display-popup ${client:+-c "$client"} -E -w "$(opt popup-width 45%)" -h "$(opt popup-height 30%)" -T " agents " "'$SELF' pick '$client'"
+    tmux display-popup ${client:+-c "$client"} -E -w "$(opt popup-width 35%)" -h "$(opt popup-height 30%)" -T " agents " "'$SELF' pick '$client'"
   else
     cmd_menu "$client"
   fi
