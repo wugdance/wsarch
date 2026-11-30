@@ -17,19 +17,24 @@ The spec is `./.scratch/<feature-slug>/spec.md`.
 
 ## Process
 
-1. Explore the repo to understand the current state of the codebase, if you
+1. Call the Skill tool with `writing-for-agents` and apply the levers that
+   transfer to specs: **steps and completion criteria** (each seam's deliverable
+   checkable and exhaustive), **positive phrasing**, and **leading words**
+   (glossary vocabulary throughout).
+
+2. Explore the repo to understand the current state of the codebase, if you
    haven't already. Use the project's domain glossary vocabulary
    (`./GLOSSARY.md`) throughout the spec, and respect any ADRs (`./docs/adr`)
    in the area you're touching.
 
-2. Sketch out the seams at which you're going to test the feature. Existing
+3. Sketch out the seams at which you're going to test the feature. Existing
    seams should be preferred to new ones. Use the highest seam possible. If new
    seams are needed, propose them at the highest point you can. The fewer seams
    across the codebase, the better - the ideal number is one.
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below, then save it.
+4. Write the spec using the template below, then save it.
 
 <spec-template>
 

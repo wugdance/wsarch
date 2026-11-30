@@ -47,6 +47,11 @@ Look for the originating spec, in this order:
 
 Search the repo for every file that documents how code should be written.
 
+Skills that document code conventions are standards sources too. When the
+diff writes, edits, or deletes docstrings or doc comments, invoke the
+`doc-comments` skill and hand its rules to the Standards sub-agent as one of
+the sources.
+
 On top of whatever the repo documents, the Standards axis always carries the
 **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_,
 ch.3) that applies even when a repo documents nothing. Two rules bind it:

@@ -1,6 +1,6 @@
 ---
 name: writing-for-agents
-description: Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md.
+description: Writing documents for agents. Use when creating or editing skills, steering files (AGENTS.md and its kin), or writing specs and tickets.
 ---
 
 # Writing for Agents

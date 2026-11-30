@@ -83,6 +83,13 @@ Iterate until the user approves the breakdown.
 
 ### 5. Save the tickets
 
+Call the Skill tool with `writing-for-agents` and apply the levers that
+transfer to tickets: **completion criteria** (each acceptance criterion
+checkable and exhaustive — the implement agent's failure mode is ending on a
+vague bound), **positive phrasing** (state the target behaviour, never the
+banned one), and **leading words** (reuse the glossary's vocabulary so the
+implement agent links the ticket to what it already knows).
+
 Save the approved tickets.
 
 Write one file per ticket under
