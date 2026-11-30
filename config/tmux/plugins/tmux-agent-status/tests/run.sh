@@ -41,7 +41,7 @@ out=$(env -u TMUX "$BIN" set waiting 2>&1); eq "silent no-op" "$out" ""
 
 echo "state + bar summary"
 as "$P1" set working --agent claude
-case "$(summary)" in *"●1"*) ok "working shows ●1";; *) bad "working shows ●1" "$(summary)";; esac
+case "$(summary)" in "agents: "*"●1"*"|") ok "working shows titled ●1 section";; *) bad "working shows titled ●1 section" "$(summary)";; esac
 as "$P1" set waiting --agent claude --msg "run rm?"
 case "$(summary)" in *"⚠1"*) ok "waiting shows ⚠1";; *) bad "waiting shows ⚠1" "$(summary)";; esac
 case "$(mark "$(win "$P1")")" in *"⚠"*) ok "window marked ⚠";; *) bad "window marked" "$(mark "$(win "$P1")")";; esac

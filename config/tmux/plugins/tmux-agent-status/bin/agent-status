@@ -14,7 +14,7 @@
 #
 # State lives in /tmp/agent-status-$UID/<tmux-socket>_<pane-number>,
 # one line: state TAB agent TAB since TAB work-start TAB message.
-# Every command is a silent no-op outside tmux. See README.md.
+# Every command is a silent no-op outside tmux.
 
 set -u
 umask 077
@@ -195,10 +195,12 @@ refresh() {
   iw=$(opt icon-waiting '⚠'); idn=$(opt icon-done '✓'); ick=$(opt icon-working '●')
   cw=$(opt color-waiting yellow); cd=$(opt color-done green); ck=$(opt color-working cyan)
 
+  local body=""
+  [ "$waiting" -gt 0 ] && body+="#[fg=$cw,bold]$iw$waiting#[default] "
+  [ "$done_" -gt 0 ]   && body+="#[fg=$cd]$idn$done_#[default] "
+  [ "$working" -gt 0 ] && body+="#[fg=$ck]$ick$working#[default] "
   local sum=""
-  [ "$waiting" -gt 0 ] && sum+="#[fg=$cw,bold]$iw$waiting#[default] "
-  [ "$done_" -gt 0 ]   && sum+="#[fg=$cd]$idn$done_#[default] "
-  [ "$working" -gt 0 ] && sum+="#[fg=$ck]$ick$working#[default] "
+  [ -n "$body" ] && sum="agents: ${body% }| "
 
   # The background loop reruns this pass every few seconds: touch tmux only
   # for values that actually changed.
