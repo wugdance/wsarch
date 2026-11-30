@@ -210,16 +210,21 @@ else
   ok "pick runs fzf without preview flags"
 fi
 eq "enter jumps to the selected pane" "$(tm display-message -p -c "$CLIENT" '#{pane_id}')" "$want"
-# Modern fzf substitutes {q} inside transform(...) as a shell-quoted string, so an
-# empty query expands to two literal quote characters and [ -z "{q}" ] is never
-# true — j/k would always insert instead of scrolling. The emptiness test must
-# read $FZF_QUERY, which fzf exports unquoted to transform commands.
-if grep -q 'j:transform(\[ -z "$FZF_QUERY" \]' "$T/fzf.args" \
-    && grep -q 'k:transform(\[ -z "$FZF_QUERY" \]' "$T/fzf.args" \
+# Search is an explicit mode, not query-emptiness: {q} inside transform(...) is
+# substituted shell-quoted (an empty query becomes two literal quotes) and
+# FZF_QUERY-based switching leaves j/k untypable until some other key fills the
+# query. The bind gates j/k and / on a mode file: / creates it, Esc clears it
+# (clear-query) or aborts the popup when navigation mode is active.
+if grep -q 'j:transform(\[ -e "' "$T/fzf.args" \
+    && grep -q 'k:transform(\[ -e "' "$T/fzf.args" \
+    && grep -q '/:transform(\[ -e "' "$T/fzf.args" \
+    && grep -q 'touch "' "$T/fzf.args" \
+    && grep -q 'echo clear-query' "$T/fzf.args" \
+    && grep -q 'echo abort' "$T/fzf.args" \
     && ! grep -q '{q}' "$T/fzf.args"; then
-  ok "j/k bind tests \$FZF_QUERY, no {q} placeholder"
+  ok "j/k and / binds are gated on the mode file, esc clears or aborts"
 else
-  bad "j/k bind tests \$FZF_QUERY, no {q} placeholder" "$(cat "$T/fzf.args")"
+  bad "j/k and / binds are gated on the mode file, esc clears or aborts" "$(cat "$T/fzf.args")"
 fi
 fakefzf 'exit 1'
 before=$(tm display-message -p -c "$CLIENT" '#{pane_id}')

@@ -469,15 +469,17 @@ cmd_pick() {
   if ! has_fzf; then
     printf 'agent-status: fzf is not installed (falling back to the menu is automatic for the key binding).\n'; sleep 3; exit 0
   fi
-  local client=${1:-} out pane
+  local client=${1:-} out pane modef
   out=$(cmd_list)
   if [ -z "$out" ]; then
     printf 'no agents running\n'; sleep 1; exit 0
   fi
+  modef=$(mktemp) || exit 0
+  trap "rm -f '$modef'" EXIT
   pane=$(printf '%s\n' "$out" | fzf --ansi --delimiter=$'\t' --with-nth=2.. \
       --no-sort --reverse \
-      --bind 'j:transform([ -z "$FZF_QUERY" ] && echo down || echo put\(j\)),k:transform([ -z "$FZF_QUERY" ] && echo up || echo put\(k\))' \
-      --prompt '' --header='enter: jump  j/k scroll  esc: close' | cut -f1) || exit 0
+      --bind "j:transform([ -e \"$modef\" ] && echo put\\(j\\) || echo down),k:transform([ -e \"$modef\" ] && echo put\\(k\\) || echo up),/:transform([ -e \"$modef\" ] && echo put\\(/\\) || touch \"$modef\"),esc:transform(if [ -e \"$modef\" ]; then rm -f \"$modef\"; echo clear-query; else echo abort; fi)" \
+      --prompt '' --header='enter: jump  j/k scroll  /: search  esc: back/close' | cut -f1) || exit 0
   [ -n "$pane" ] || exit 0
   jump_to "$pane" "$client" || tmux display-message "agent-status: could not jump to $pane"
 }
