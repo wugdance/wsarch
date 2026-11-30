@@ -221,7 +221,7 @@ refresh() {
   [ "$working" -gt 0 ] && body+="#[fg=$ck]$ick $working#[default] "
   [ "$idle" -gt 0 ]    && body+="#[fg=$ci]$ii $idle#[default] "
   local sum=""
-  [ -n "$body" ] && sum="agents: ${body% }| "
+  [ -n "$body" ] && sum="agents: ${body% } | "
 
   # The background loop reruns this pass every few seconds: touch tmux only
   # for values that actually changed.
@@ -291,6 +291,7 @@ cmd_loop() {
   local iv
   while :; do
     OPTS_LOADED=0                      # pick up option changes made between passes
+    printf -v NOW '%(%s)T' -1          # a long-lived loop must not keep the start time
     refresh
     [ "$TMUX_OK" = 1 ] || loop_cleanup   # server gone: die with it
     iv=$(opt interval 10)
