@@ -210,6 +210,17 @@ else
   ok "pick runs fzf without preview flags"
 fi
 eq "enter jumps to the selected pane" "$(tm display-message -p -c "$CLIENT" '#{pane_id}')" "$want"
+# Modern fzf substitutes {q} inside transform(...) as a shell-quoted string, so an
+# empty query expands to two literal quote characters and [ -z "{q}" ] is never
+# true — j/k would always insert instead of scrolling. The emptiness test must
+# read $FZF_QUERY, which fzf exports unquoted to transform commands.
+if grep -q 'j:transform(\[ -z "$FZF_QUERY" \]' "$T/fzf.args" \
+    && grep -q 'k:transform(\[ -z "$FZF_QUERY" \]' "$T/fzf.args" \
+    && ! grep -q '{q}' "$T/fzf.args"; then
+  ok "j/k bind tests \$FZF_QUERY, no {q} placeholder"
+else
+  bad "j/k bind tests \$FZF_QUERY, no {q} placeholder" "$(cat "$T/fzf.args")"
+fi
 fakefzf 'exit 1'
 before=$(tm display-message -p -c "$CLIENT" '#{pane_id}')
 out=$(PATH="$T/bin:$PATH" "$BIN" pick "$CLIENT" 2>&1); rc=$?

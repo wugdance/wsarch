@@ -476,7 +476,7 @@ cmd_pick() {
   fi
   pane=$(printf '%s\n' "$out" | fzf --ansi --delimiter=$'\t' --with-nth=2.. \
       --no-sort --reverse \
-      --bind 'j:transform([ -z "{q}" ] && echo down || echo put\(j\)),k:transform([ -z "{q}" ] && echo up || echo put\(k\))' \
+      --bind 'j:transform([ -z "$FZF_QUERY" ] && echo down || echo put\(j\)),k:transform([ -z "$FZF_QUERY" ] && echo up || echo put\(k\))' \
       --prompt '' --header='enter: jump  j/k scroll  esc: close' | cut -f1) || exit 0
   [ -n "$pane" ] || exit 0
   jump_to "$pane" "$client" || tmux display-message "agent-status: could not jump to $pane"
