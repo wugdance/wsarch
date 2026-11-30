@@ -13,6 +13,12 @@ const run = (...args) => {
   } catch {}
 }
 
+const done = new Set([
+  "session.execution.succeeded",
+  "session.execution.failed",
+  "session.execution.interrupted",
+])
+
 export default {
   id: "tmux-agent-status",
   setup: async (ctx) => {
@@ -38,7 +44,7 @@ export default {
             if (d.parentID) children.add(d.sessionID)
           } else if (children.has(d.sessionID)) continue
           else if (event.type === "session.execution.started") run("set", "working")
-          else if (event.type.startsWith("session.execution.")) run("set", "done")
+          else if (done.has(event.type)) run("set", "done")
           else if (event.type === "permission.asked") run("set", "waiting", "--msg", `permission: ${d.action ?? ""}`)
           else if (event.type === "permission.replied") run("set", "working")
         }

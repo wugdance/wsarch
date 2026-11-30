@@ -53,8 +53,9 @@ json_hooks() { # file agent events...
 do_claude()   { json_hooks "$HOME/.claude/settings.json" claude UserPromptSubmit PostToolUse Notification Stop SessionEnd; }
 do_codex()    { json_hooks "$HOME/.codex/hooks.json" codex UserPromptSubmit PostToolUse PermissionRequest Stop
                 if [ "$action" = install ]; then echo "codex: review the new hooks in codex (/hooks) so they are trusted"; fi; }
-do_opencode() { link "$(readlink -f "$ROOT/adapters/opencode/tmux-agent-status.js")" "$OPENCODE_PLUGINDIR/tmux-agent-status.js"; }
-do_pi()       { link "$(readlink -f "$ROOT/adapters/pi")" "$HOME/.pi/agent/extensions/tmux-agent-status"; }
+realpath() { readlink -f "$1" 2>/dev/null || printf '%s\n' "$1"; }
+do_opencode() { link "$(realpath "$ROOT/adapters/opencode/tmux-agent-status.js")" "$OPENCODE_PLUGINDIR/tmux-agent-status.js"; }
+do_pi()       { link "$(realpath "$ROOT/adapters/pi")" "$HOME/.pi/agent/extensions/tmux-agent-status"; }
 
 link "$ROOT/bin/agent-status" "$BINDIR/agent-status"
 case $target in

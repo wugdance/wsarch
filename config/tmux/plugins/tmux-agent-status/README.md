@@ -137,6 +137,8 @@ latter when your opencode config root is not the default `~/.config/opencode/`. 
 touches the directory the knob points at when it runs, so uninstall with the same value you
 installed with. The opencode and pi links resolve the adapter's real path before linking, so an
 agent that sees the config through a symlink or an overlay view still reaches the repo's files.
+The resolution uses `readlink -f`; where it is unavailable (BSD, macOS) the installer falls back
+to linking the given path.
 
 Verified so far: **pi** (live), **Claude Code** (live: a real `claude -p` run goes working → done → cleared;
 the permission `waiting` path is covered by payload-shape tests, not a live prompt), **opencode**
@@ -155,8 +157,8 @@ The adapter is an opencode **v2 promise plugin**: a dependency-free module whose
 onto the plugin's states: an execution starting → working, one ending → done, a permission ask →
 waiting with the action as its message, a permission reply → back to working
 ([ADR 0003](../../../../docs/adr/0003-opencode-adapter-v2-events.md)). Sub-agent sessions (created with a
-`parentID`) are ignored, so background subagents cannot flip your pane's state. A retrying agent
-keeps its previous state. The adapter spawns the `bin/agent-status` that sits next to its own module,
+`parentID`) are ignored, so background subagents cannot flip your pane's state. A failed turn reports
+done; a retry's next execution start returns the pane to working. The adapter spawns the `bin/agent-status` that sits next to its own module,
 so nothing has to be installed onto PATH (sandboxed agents included); set `AGENT_STATUS_BIN` to point
 somewhere else.
 

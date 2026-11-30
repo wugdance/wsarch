@@ -9,7 +9,8 @@ ending reports done, a permission ask reports waiting with the action as its
 message, a permission reply reports working. Sub-agent sessions (created with a
 `parentID` on `session.created`) are ignored, so a background subagent cannot
 flip the pane's state. Events the adapter does not know leave the state
-untouched, so a retrying agent keeps its previous state.
+untouched; a failed turn reports done, and a retry's next
+`session.execution.started` returns the pane to working.
 
 ## Considered Options
 
