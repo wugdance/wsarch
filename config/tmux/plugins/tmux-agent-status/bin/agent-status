@@ -50,6 +50,25 @@ load_opts() {
 opt() { load_opts; printf '%s' "${OPT[$1]:-$2}"; }
 truthy() { case "${1,,}" in 1|on|yes|true) return 0 ;; esac; return 1; }
 
+# tmux colour spec -> SGR parameters (foreground). Hex, the 8 ANSI names and
+# "default" are enough for everything this plugin sets.
+sgr() {
+  local c=${1// /}
+  case $c in
+    default) printf 39; return ;;
+    '#'*) printf '38;2;%d;%d;%d' $((16#${c:1:2})) $((16#${c:3:2})) $((16#${c:5:2})); return ;;
+  esac
+  local n
+  case $c in
+    black) n=0 ;; red) n=1 ;; green) n=2 ;; yellow) n=3 ;; blue) n=4 ;;
+    magenta) n=5 ;; cyan) n=6 ;; white) n=7 ;;
+    brightblack) n=8 ;; brightred) n=9 ;; brightgreen) n=10 ;; brightyellow) n=11 ;;
+    brightblue) n=12 ;; brightmagenta) n=13 ;; brightcyan) n=14 ;; brightwhite) n=15 ;;
+    *) n=7 ;;
+  esac
+  [ "$n" -lt 8 ] && printf '%d' $((30 + n)) || printf '%d' $((82 + n))
+}
+
 # ---------------------------------------------------------------- records --
 rec_path() { REC="$DIR/${SOCK}_${1#%}"; }
 R_STATE='' R_AGENT='' R_SINCE='' R_WSTART='' R_MSG=''
@@ -194,13 +213,13 @@ refresh() {
 
   local iw idn ick ii cw cd ck ci
   iw=$(opt icon-waiting '⚠'); idn=$(opt icon-done '✓'); ick=$(opt icon-working '●'); ii=$(opt icon-idle '○')
-  cw=$(opt color-waiting yellow); cd=$(opt color-done green); ck=$(opt color-working cyan); ci=$(opt color-idle default)
+  cw=$(opt color-waiting '#eb6f92'); cd=$(opt color-done '#f6c177'); ck=$(opt color-working '#9ccfd8'); ci=$(opt color-idle '#6e6a86')
 
   local body=""
   [ "$waiting" -gt 0 ] && body+="#[fg=$cw,bold]$iw $waiting#[default] "
   [ "$done_" -gt 0 ]   && body+="#[fg=$cd]$idn $done_#[default] "
   [ "$working" -gt 0 ] && body+="#[fg=$ck]$ick $working#[default] "
-  [ "$idle" -gt 0 ]    && body+="#[fg=$ci,dim]$ii $idle#[default] "
+  [ "$idle" -gt 0 ]    && body+="#[fg=$ci]$ii $idle#[default] "
   local sum=""
   [ -n "$body" ] && sum="agents: ${body% }| "
 
@@ -370,9 +389,9 @@ cmd_seen() {
 cmd_list() {
   refresh
   local line rank since pane st agent msg icon col loc age d
-  local iw idn cw cd
-  iw=$(opt icon-waiting '⚠'); idn=$(opt icon-done '✓')
-  cw=31; cd=32
+  local iw idn ick ii cw cd ck ci
+  iw=$(opt icon-waiting '⚠'); idn=$(opt icon-done '✓'); ick=$(opt icon-working '●'); ii=$(opt icon-idle '○')
+  cw=$(opt color-waiting '#eb6f92'); cd=$(opt color-done '#f6c177'); ck=$(opt color-working '#9ccfd8'); ci=$(opt color-idle '#6e6a86')
   while IFS=$'\t' read -r rank since pane st agent msg; do
     [ -n "$pane" ] || continue
     d=$((NOW - since))
@@ -382,10 +401,10 @@ cmd_list() {
     else age="$((d / 3600))h"; fi
     loc=${P_LOC[$pane]:-?}
     case $st in
-      waiting) icon=$iw;  col="\033[1;33m" ;;
-      done)    icon=$idn; col="\033[32m" ;;
-      working) icon="●";  col="\033[36m" ;;
-      *)       icon="○";  col="\033[2m" ;;
+      waiting) icon=$iw;  col="\033[1;$(sgr "$cw")m" ;;
+      done)    icon=$idn; col="\033[$(sgr "$cd")m" ;;
+      working) icon=$ick; col="\033[$(sgr "$ck")m" ;;
+      *)       icon=$ii;  col="\033[$(sgr "$ci")m" ;;
     esac
     printf "%s\t${col}%s %-8s\033[0m %-24s %5s  %s\n" "$pane" "$icon" "$agent" "$loc" "$age" "$msg"
   done < <(sorted_recs)
