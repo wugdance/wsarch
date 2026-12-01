@@ -16,7 +16,7 @@ context, then this skill aggregates their findings. Start every sub-agent with
 a fresh context window.
 
 Specs and tickets live under a feature directory:
-`./.scratch/<feature-slug>/spec.md` and `./.scratch/<feature-slug>/tickets`.
+`./.scratch/features/<feature-slug>/spec.md` and `./.scratch/features/<feature-slug>/tickets`.
 
 ## Process
 
@@ -38,7 +38,7 @@ diff should fail here, not inside two parallel sub-agents.
 Look for the originating spec, in this order:
 
 1. A path the user passed as an argument.
-2. A spec file `.scratch/<feature-slug>/spec.md` matching the branch name
+2. A spec file `.scratch/features/<feature-slug>/spec.md` matching the branch name
    or feature.
 3. If nothing is found, ask the user where the spec is. If they say there isn't
    one, the **Spec** sub-agent will skip and report "no spec available".

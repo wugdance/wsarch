@@ -9,8 +9,8 @@ disable-model-invocation: true
 Break a plan, spec, or conversation into a set of implementation **tickets**:
 tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-Tickets live under a feature directory `./.scratch/<feature-slug>/tickets`
-and belong to the concrete spec `./.scratch/<feature-slug>/spec.md`.
+Tickets live under a feature directory `./.scratch/features/<feature-slug>/tickets`
+and belong to the concrete spec `./.scratch/features/<feature-slug>/spec.md`.
 
 ## Process
 
@@ -95,7 +95,7 @@ implement agent links the ticket to what it already knows).
 Save the approved tickets.
 
 Write one file per ticket under
-`.scratch/<feature-slug>/tickets/<NN>-<slug>.md`, numbered from `01` in
+`.scratch/features/<feature-slug>/tickets/<NN>-<slug>.md`, numbered from `01` in
 dependency order (blockers first). Each file's "Blocked by" lists the
 numbers/titles it depends on. Use the per-ticket file template below: one
 ticket per file, never a single combined file.
