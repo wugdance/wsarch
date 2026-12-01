@@ -50,3 +50,5 @@
 13. open MR for the current branch (bash).
 
 14. rewrite tmux popup with floating panes
+
+15. Running tests at the status bar/running processes.

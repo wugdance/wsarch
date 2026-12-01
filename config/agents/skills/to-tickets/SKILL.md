@@ -10,7 +10,7 @@ Break a plan, spec, or conversation into a set of implementation **tickets**:
 tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
 Tickets live under a feature directory `./.scratch/features/<feature-slug>/tickets`
-and belong to the concrete spec `./.scratch/features/<feature-slug>/spec.md`.
+and belong to the feature's `spec.md`.
 
 ## Process
 

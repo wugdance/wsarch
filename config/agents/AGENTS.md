@@ -6,6 +6,11 @@ Sandbox constraints (writable paths, env overrides, blocked websearch,
 non-default opencode locations): see [sandbox.md](sandbox.md) next to this
 file.
 
+## Scratch directory
+
+Reading or writing anything in a repo's `.scratch/` (specs, tickets, review
+reports): see [SCRATCH.md](SCRATCH.md) next to this file.
+
 ## ADRs
 
 Writing or reviewing an ADR: follow

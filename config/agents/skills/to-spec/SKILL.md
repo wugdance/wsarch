@@ -10,10 +10,8 @@ This skill takes the current conversation context and codebase understanding
 and produces a spec. Do NOT interview the user; just synthesize what you
 already know.
 
-Specs live under a feature directory `./.scratch/features/<feature-slug>` (create
-feature directory if needed).
-
-The spec is `./.scratch/features/<feature-slug>/spec.md`. 
+Specs live under a feature directory `./.scratch/features/<feature-slug>`
+(create it if needed); the spec is its `spec.md`.
 
 ## Process
 
