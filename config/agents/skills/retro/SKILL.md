@@ -52,6 +52,11 @@ the coding agent's **environment** to improve future runs.
   token-inefficient? _Use when_ the agent made an expensive tool call.
 - **No-ops**: look for instructions in steering files that don't modify the
   agent's behavior. _Use when_ the steering files are large and unwieldy.
+- **Handoff loss**: did the work cross session boundaries (design → spec →
+  tickets → implement → review)? Measure what each handoff dropped with the
+  **decision audit** ([DECISION-AUDIT.md](DECISION-AUDIT.md)). _Use when_ the
+  session spans a multi-session flow and the user asks what was lost, or asks
+  to measure context loss.
 - **Information access**: look for opportunities to increase the agent's access
   to information. Teeing dev server logs, readonly access to third-party
   services. _Use when_ a crucial piece of information was not available to the

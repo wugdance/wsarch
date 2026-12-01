@@ -34,7 +34,13 @@ The spec is `./.scratch/<feature-slug>/spec.md`.
 
 Check with the user that these seams match their expectations.
 
-4. Write the spec using the template below, then save it.
+4. Close every question the session posed. Scan the conversation for questions
+   you asked the user that were never answered — including ones the session
+   moved past by starting a later skill. Ask each again now, or resolve it by
+   a default you state and the user confirms. The spec records only answers
+   the user gave or defaults the user confirmed.
+
+5. Write the spec using the template below, then save it.
 
 <spec-template>
 

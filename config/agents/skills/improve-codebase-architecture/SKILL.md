@@ -38,7 +38,7 @@ have recently changed. Decide *where* to look before you look:
   changes are scattered with no clear hot spot, widen the net.
 
 Read the project's domain glossary (`./GLOSSARY.md`) and any ADRs in the area
-you're touching first.
+you're touching first. 
 
 Then spawn a sub-agent with a fresh context window to walk the codebase. Don't
 follow rigid heuristics; explore organically and note where you experience

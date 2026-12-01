@@ -10,6 +10,13 @@ If the user passes a ticket reference, fetch it from the ticket directory
 `./.scratch/<feature-slug>/tickets` and state its title before starting. If
 the reference is ambiguous, ask.
 
+The ticket scopes the work; the spec governs it. Before writing code, read
+the spec the ticket belongs to (`./.scratch/<feature-slug>/spec.md`) — its
+Implementation Decisions and Out of Scope sections bind every ticket, and a
+ticket's own scoping line never exempts you from them — and the project's
+glossary (`./GLOSSARY.md`), whose vocabulary names the identifiers you
+write.
+
 Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 
 Run typechecking regularly, single test files regularly, and the full test 
