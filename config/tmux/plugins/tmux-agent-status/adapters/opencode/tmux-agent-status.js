@@ -23,7 +23,7 @@ export default {
   id: "tmux-agent-status",
   setup: async (ctx) => {
     const children = new Set()
-    const rootForms = new Set()
+    const pendingForms = new Set()
     const controller = new AbortController()
     const events = ctx.event.subscribe({
       types: [
@@ -45,18 +45,19 @@ export default {
         for await (const event of events) {
           const d = event.data ?? {}
           const form = d.form ?? {}
+          const sessionID = form.sessionID ?? d.sessionID
           if (event.type === "session.created") {
             if (d.parentID) children.add(d.sessionID)
-          } else if (children.has(form.sessionID ?? d.sessionID)) continue
-          else if (event.type === "session.execution.started") run("set", "working")
-          else if (done.has(event.type)) run("set", "done")
-          else if (event.type === "permission.asked") run("set", "waiting", "--msg", `permission: ${d.action ?? ""}`)
+          } else if (event.type === "session.execution.started" || done.has(event.type)) {
+            if (children.has(sessionID)) continue
+            run("set", done.has(event.type) ? "done" : "working")
+          } else if (event.type === "permission.asked") run("set", "waiting", "--msg", `permission: ${d.action ?? ""}`)
           else if (event.type === "permission.replied") run("set", "working")
           else if (event.type === "form.created") {
-            if (form.id) rootForms.add(form.id)
+            if (form.id) pendingForms.add(form.id)
             run("set", "waiting", "--msg", form.title ? `question: ${form.title}` : "question:")
           } else if (event.type === "form.replied" || event.type === "form.cancelled") {
-            if (d.id && rootForms.delete(d.id)) run("set", "working")
+            if (d.id && pendingForms.delete(d.id)) run("set", "working")
           }
         }
       } catch {}

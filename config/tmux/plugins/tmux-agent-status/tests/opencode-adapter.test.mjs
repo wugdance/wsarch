@@ -138,7 +138,10 @@ test("v2 events map to pane-state commands", async () => {
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg permission: bash --agent opencode")
 
   fake.push({ type: "permission.asked", data: { sessionID: "kid", action: "bash" } })
-  await expectNoInvocation(expected)
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg permission: bash --agent opencode")
+
+  fake.push({ type: "permission.replied", data: { sessionID: "kid", requestID: "req2", reply: "once" } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
 
   fake.push({ type: "permission.replied", data: { sessionID: "root", requestID: "req", reply: "once" } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
@@ -147,14 +150,16 @@ test("v2 events map to pane-state commands", async () => {
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: Pick a color --agent opencode")
 
   fake.push({ type: "form.created", data: { form: { id: "form2", sessionID: "kid", title: "Nested ask" } } })
-  await expectNoInvocation(expected)
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: Nested ask --agent opencode")
 
   fake.push({ type: "form.created", data: { form: { id: "form3", sessionID: "root" } } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: --agent opencode")
 
   fake.push({ type: "form.replied", data: { id: "form-unknown", sessionID: "root", answer: {} } })
-  fake.push({ type: "form.cancelled", data: { id: "form2", sessionID: "kid" } })
   await expectNoInvocation(expected)
+
+  fake.push({ type: "form.cancelled", data: { id: "form2", sessionID: "kid" } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
 
   fake.push({ type: "form.replied", data: { id: "form1", sessionID: "root", answer: {} } })
   assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
@@ -175,7 +180,7 @@ test("v2 events map to pane-state commands", async () => {
   await cleanup()
 })
 
-test("a settle for an id never created in a root session is ignored", async () => {
+test("a settle for an id never created is ignored", async () => {
   const { fake, cleanup } = await startAdapter()
   let expected = 0
 
@@ -184,9 +189,11 @@ test("a settle for an id never created in a root session is ignored", async () =
   await expectNoInvocation(expected)
 
   fake.push({ type: "form.created", data: { form: { id: "frm_kid", sessionID: "kid", title: "Nested ask" } } })
-  await expectNoInvocation(expected)
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set waiting --msg question: Nested ask --agent opencode")
 
   fake.push({ type: "form.replied", data: { id: "frm_kid", sessionID: "kid", answer: {} } })
+  assert.deepEqual((await waitForInvocation(++expected))[expected - 1], "set working --agent opencode")
+
   fake.push({ type: "form.cancelled", data: { id: "frm_never", sessionID: "root" } })
   await expectNoInvocation(expected)
 
